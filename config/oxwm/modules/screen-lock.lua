@@ -26,8 +26,8 @@ function M.setup(opts)
         "xidlehook " ..
         "--not-when-fullscreen " ..
         "--not-when-audio " ..
-        string.format("--timer %d '%s/oxwm-lock-warn %d' '' ", warn_at, BIN, warn_before) ..
-        string.format("--timer %d '%s/oxwm-lock' '%s/oxwm-lock-dismiss'", warn_before, BIN, BIN)
+        string.format("--timer %d '%s/oxwm-lock-warn --auto %d' '' ", warn_at, BIN, warn_before) ..
+        string.format("--timer %d '%s/oxwm-lock --auto' '%s/oxwm-lock-dismiss'", warn_before, BIN, BIN)
 
     oxwm.autostart(idle_cmd)
 end

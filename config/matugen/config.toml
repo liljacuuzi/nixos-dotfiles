@@ -52,6 +52,10 @@ output_path = "~/.cache/matugen/bat.tmTheme"
 input_path = "templates/alacritty-colors.toml"
 output_path = "~/.cache/matugen/alacritty-colors.toml"
 
+[templates.tmux]
+input_path = "templates/tmux-colors.conf"
+output_path = "~/.cache/matugen/tmux-colors.conf"
+
 [templates.qylock]
 input_path = "templates/qylock-colors.json"
 output_path = "~/.cache/matugen/qylock-colors.json"
@@ -107,3 +111,7 @@ output_path = "~/.cache/matugen/pcmanfm-qt.qss"
 [templates.gtk]
 input_path = "templates/colors-gtk.css"
 output_path = "~/.cache/matugen/colors-gtk.css"
+
+[templates.steam_millennium]
+input_path = "templates/steam-millennium.css"
+output_path = "~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css"

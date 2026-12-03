@@ -1,0 +1,11 @@
+/*
+ * Steam Millennium (kuska1/Material-Theme) template for matugen (Material You)
+ * Polled every 1.5s by Material-Theme's js/main/colors/matugen.js for live hot-reload.
+ */
+:root {
+    --theme-color: "Matugen";
+    --hue-rotate: 220deg;
+    <* for name, value in colors *>
+    --md-sys-color-{{ name | replace: "_", "-" }}: rgb({{ value.default.red }}, {{ value.default.green }}, {{ value.default.blue }});
+    <* endfor *>
+}

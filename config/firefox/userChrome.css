@@ -1,0 +1,369 @@
+/* ============================================================================
+ * Material You (M3) Firefox Chrome & Context Menu Theme
+ * ============================================================================
+ * Uses Firefox's live WebExtension theme CSS variables (populated dynamically
+ * by MatugenFox via browser.theme.update()) combined with CSS color-mix() so
+ * all colors update LIVE on `themeswitch` with zero Firefox restarts.
+ *
+ * Design choices:
+ *   - Floating M3 pill tabs
+ *   - Pill-shaped URL bar with Material You primary focus ring
+ *   - Floating rounded M3 right-click context menus & panels
+ *   - Filled primary accent pill hover state (matching Rofi & GTK)
+ * ============================================================================ */
+
+:root {
+  /* Live Material You tokens derived from MatugenFox theme variables */
+  --m3-bg: var(--lwt-accent-color, #111318);
+  --m3-surface: var(--toolbar-bgcolor, #14171f);
+  --m3-surface-container: var(--toolbar-field-background-color, #1e222d);
+  --m3-surface-container-high: color-mix(
+    in srgb,
+    var(--m3-surface-container) 90%,
+    var(--m3-primary) 10%
+  );
+  --m3-surface-container-highest: color-mix(
+    in srgb,
+    var(--m3-surface-container) 82%,
+    var(--m3-primary) 18%
+  );
+  --m3-on-surface: var(--toolbar-color, var(--lwt-text-color, #e3e2e6));
+  --m3-on-surface-variant: color-mix(in srgb, var(--m3-on-surface) 72%, transparent);
+  --m3-primary: var(--toolbar-field-focus-border-color, var(--tab-line-color, #a8c7fa));
+  --m3-on-primary: var(--autocomplete-popup-highlight-color, var(--lwt-accent-color, #111318));
+  --m3-primary-container: color-mix(
+    in srgb,
+    var(--m3-surface-container) 76%,
+    var(--m3-primary) 24%
+  );
+  --m3-outline-variant: color-mix(in srgb, var(--m3-on-surface) 14%, transparent);
+  --m3-hover-layer: color-mix(in srgb, var(--m3-on-surface) 10%, transparent);
+
+  /* M3 shape scale */
+  --m3-radius-pill: 999px;
+  --m3-radius-xl: 20px;
+  --m3-radius-lg: 16px;
+  --m3-radius-md: 12px;
+  --m3-radius-sm: 10px;
+
+  /* Override Firefox core chrome tokens */
+  --tab-border-radius: var(--m3-radius-pill) !important;
+  --toolbarbutton-border-radius: var(--m3-radius-pill) !important;
+  --urlbar-icon-border-radius: var(--m3-radius-pill) !important;
+  --arrowpanel-border-radius: var(--m3-radius-lg) !important;
+  --focus-outline-color: var(--m3-primary) !important;
+  --tab-min-height: 34px !important;
+}
+
+/* ============================================================================
+ * 1. Tab Strip & Floating M3 Pill Tabs
+ * ============================================================================ */
+
+#TabsToolbar {
+  background-color: var(--m3-bg) !important;
+  padding-block: 4px !important;
+  padding-inline: 6px !important;
+}
+
+#navigator-toolbox {
+  border-bottom: 1px solid var(--m3-outline-variant) !important;
+  background-color: var(--m3-bg) !important;
+}
+
+.tabbrowser-tab {
+  padding-inline: 2px !important;
+}
+
+.tab-background {
+  border-radius: var(--m3-radius-pill) !important;
+  margin-block: 2px !important;
+  border: 1px solid transparent !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease, border-color 140ms ease !important;
+}
+
+/* Subtle hover pill on inactive tabs */
+.tabbrowser-tab:not([selected="true"]):hover > .tab-stack > .tab-background {
+  background-color: var(--m3-hover-layer) !important;
+}
+
+/* Active floating M3 pill tab with subtle tonal elevation & primary border tint */
+.tabbrowser-tab[selected="true"] > .tab-stack > .tab-background {
+  background-color: var(--m3-primary-container) !important;
+  border: 1px solid color-mix(in srgb, var(--m3-primary) 35%, transparent) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22) !important;
+}
+
+/* Remove legacy top/bottom tab accent line in favor of M3 tonal pill */
+.tab-context-line {
+  display: none !important;
+}
+
+.tab-content {
+  padding-inline: 12px !important;
+}
+
+.tab-close-button {
+  border-radius: var(--m3-radius-pill) !important;
+  padding: 4px !important;
+  transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+.tab-close-button:hover {
+  background-color: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+}
+
+#tabs-newtab-button,
+#new-tab-button {
+  border-radius: var(--m3-radius-pill) !important;
+}
+
+/* ============================================================================
+ * 2. Navigation Bar, Toolbar Buttons & Pill URL Bar
+ * ============================================================================ */
+
+#nav-bar {
+  background-color: var(--m3-surface) !important;
+  padding-block: 4px !important;
+  padding-inline: 6px !important;
+  border-top: none !important;
+  box-shadow: none !important;
+}
+
+#PersonalToolbar {
+  background-color: var(--m3-surface) !important;
+  padding-inline: 8px !important;
+  padding-bottom: 4px !important;
+}
+
+toolbarbutton.bookmark-item {
+  border-radius: var(--m3-radius-pill) !important;
+  padding: 3px 10px !important;
+  transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+toolbarbutton.bookmark-item:hover {
+  background-color: var(--m3-primary-container) !important;
+}
+
+/* Toolbar icon buttons */
+.toolbarbutton-1 > .toolbarbutton-icon,
+.toolbarbutton-1 > .toolbarbutton-badge-stack {
+  border-radius: var(--m3-radius-pill) !important;
+  transition: background-color 120ms ease !important;
+}
+
+.toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-icon,
+.toolbarbutton-1:not([disabled="true"]):hover > .toolbarbutton-badge-stack {
+  background-color: var(--m3-surface-container-high) !important;
+}
+
+/* Pill-shaped URL bar */
+#urlbar-background {
+  border-radius: var(--m3-radius-pill) !important;
+  background-color: var(--m3-surface-container) !important;
+  border: 1px solid var(--m3-outline-variant) !important;
+  box-shadow: none !important;
+  transition: background-color 140ms ease, border-color 140ms ease, border-radius 140ms ease !important;
+}
+
+#urlbar:not([open]):hover > #urlbar-background {
+  background-color: var(--m3-surface-container-high) !important;
+}
+
+#urlbar[focused="true"]:not([open]) > #urlbar-background {
+  border: 2px solid var(--m3-primary) !important;
+  background-color: var(--m3-surface-container-high) !important;
+}
+
+/* Expanded URL bar dropdown card (M3 elevated card) */
+#urlbar[open] > #urlbar-background {
+  border-radius: var(--m3-radius-xl) !important;
+  background-color: var(--m3-surface-container-high) !important;
+  border: 1px solid color-mix(in srgb, var(--m3-primary) 40%, var(--m3-outline-variant)) !important;
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
+.urlbarView-row {
+  border-radius: var(--m3-radius-md) !important;
+  margin-inline: 6px !important;
+  padding-block: 2px !important;
+}
+
+.urlbarView-row[selected] > .urlbarView-row-inner {
+  background-color: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+  border-radius: var(--m3-radius-md) !important;
+}
+
+.urlbarView-row[selected] .urlbarView-url,
+.urlbarView-row[selected] .urlbarView-action,
+.urlbarView-row[selected] .urlbarView-title-separator {
+  color: color-mix(in srgb, var(--m3-on-primary) 82%, transparent) !important;
+}
+
+#identity-box,
+#tracking-protection-icon-container,
+.urlbar-page-action {
+  border-radius: var(--m3-radius-pill) !important;
+}
+
+/* ============================================================================
+ * 3. Right-Click Context Menus & Native Menus (Material You M3 Card)
+ * ============================================================================ */
+
+menupopup {
+  --panel-background: var(--m3-surface-container-high) !important;
+  --panel-color: var(--m3-on-surface) !important;
+  --panel-border-color: var(--m3-outline-variant) !important;
+  --panel-border-radius: var(--m3-radius-lg) !important;
+  --panel-padding: 6px !important;
+  --panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+  --menuitem-hover-background-color: var(--m3-primary) !important;
+  --menu-background-color: var(--m3-surface-container-high) !important;
+  --menu-color: var(--m3-on-surface) !important;
+  --menu-border-color: var(--m3-outline-variant) !important;
+}
+
+menupopup::part(content) {
+  background-color: var(--m3-surface-container-high) !important;
+  color: var(--m3-on-surface) !important;
+  border: 1px solid var(--m3-outline-variant) !important;
+  border-radius: var(--m3-radius-lg) !important;
+  padding: 6px !important;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* Individual context menu rows */
+menupopup > menuitem,
+menupopup > menu {
+  appearance: none !important;
+  min-height: 32px !important;
+  padding-block: 5px !important;
+  padding-inline: 12px !important;
+  margin-block: 1px !important;
+  border-radius: var(--m3-radius-md) !important;
+  color: var(--m3-on-surface) !important;
+  transition: background-color 110ms ease, color 110ms ease !important;
+}
+
+/* Filled Material You primary accent pill on hover / keyboard focus */
+menupopup > menuitem[_moz-menuactive="true"]:not([disabled="true"]),
+menupopup > menu[_moz-menuactive="true"]:not([disabled="true"]) {
+  background-color: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+}
+
+menupopup > menuitem[_moz-menuactive="true"]:not([disabled="true"]) .menu-iconic-icon,
+menupopup > menu[_moz-menuactive="true"]:not([disabled="true"]) .menu-iconic-icon,
+menupopup > menuitem[_moz-menuactive="true"]:not([disabled="true"]) .menu-accel,
+menupopup > menu[_moz-menuactive="true"]:not([disabled="true"]) .menu-right {
+  color: var(--m3-on-primary) !important;
+  fill: var(--m3-on-primary) !important;
+}
+
+menupopup > menuitem[disabled="true"],
+menupopup > menu[disabled="true"] {
+  color: color-mix(in srgb, var(--m3-on-surface) 38%, transparent) !important;
+}
+
+/* Top navigation icon row in right-click menu (Back / Forward / Reload / Bookmark) */
+#context-navigation {
+  background-color: transparent !important;
+  padding: 2px 4px 4px 4px !important;
+  gap: 4px !important;
+}
+
+#context-navigation > .menuitem-iconic {
+  border-radius: var(--m3-radius-pill) !important;
+  min-height: 34px !important;
+  margin-inline: 2px !important;
+  padding: 0 !important;
+  background-color: var(--m3-surface-container) !important;
+  color: var(--m3-on-surface) !important;
+  transition: background-color 110ms ease, color 110ms ease !important;
+}
+
+#context-navigation > .menuitem-iconic[_moz-menuactive="true"]:not([disabled="true"]) {
+  background-color: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+  fill: var(--m3-on-primary) !important;
+}
+
+/* Clean M3 dividers */
+menupopup > menuseparator {
+  appearance: none !important;
+  border: none !important;
+  border-top: 1px solid var(--m3-outline-variant) !important;
+  margin: 5px 10px !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+/* ============================================================================
+ * 4. App Menu, Extension Popups, Downloads & Arrow Panels
+ * ============================================================================ */
+
+panel {
+  --panel-background: var(--m3-surface-container-high) !important;
+  --panel-color: var(--m3-on-surface) !important;
+  --panel-border-color: var(--m3-outline-variant) !important;
+  --panel-border-radius: var(--m3-radius-lg) !important;
+  --arrowpanel-background: var(--m3-surface-container-high) !important;
+  --arrowpanel-color: var(--m3-on-surface) !important;
+  --arrowpanel-border-color: var(--m3-outline-variant) !important;
+  --arrowpanel-border-radius: var(--m3-radius-lg) !important;
+}
+
+.subviewbutton {
+  border-radius: var(--m3-radius-md) !important;
+  margin-inline: 6px !important;
+  transition: background-color 110ms ease, color 110ms ease !important;
+}
+
+.subviewbutton:not([disabled="true"]):hover {
+  background-color: var(--m3-primary) !important;
+  color: var(--m3-on-primary) !important;
+}
+
+.subviewbutton:not([disabled="true"]):hover .toolbarbutton-icon,
+.subviewbutton:not([disabled="true"]):hover .toolbarbutton-text,
+.subviewbutton:not([disabled="true"]):hover .menu-accel {
+  color: var(--m3-on-primary) !important;
+  fill: var(--m3-on-primary) !important;
+}
+
+toolbarseparator {
+  border-color: var(--m3-outline-variant) !important;
+}
+
+/* ============================================================================
+ * 5. Findbar & Sidebar
+ * ============================================================================ */
+
+findbar {
+  background-color: var(--m3-surface) !important;
+  border-top: 1px solid var(--m3-outline-variant) !important;
+  padding-block: 4px !important;
+}
+
+.findbar-textbox {
+  border-radius: var(--m3-radius-pill) !important;
+  background-color: var(--m3-surface-container) !important;
+  border: 1px solid var(--m3-outline-variant) !important;
+  padding-inline: 12px !important;
+}
+
+.findbar-textbox:focus {
+  border-color: var(--m3-primary) !important;
+}
+
+#sidebar-box {
+  background-color: var(--m3-surface) !important;
+  border-inline-end: 1px solid var(--m3-outline-variant) !important;
+}

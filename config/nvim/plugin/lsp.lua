@@ -66,7 +66,14 @@ vim.api.nvim_create_autocmd('LspAttach', {
             })
         end
 
-        local excluded_filetypes = { php = true, c = true, cpp = true }
+        local excluded_filetypes = {
+            php = true, c = true, cpp = true,
+            -- Handled by conform.nvim (prettierd) in after/plugin/web.lua
+            html = true, css = true, scss = true, less = true,
+            javascript = true, javascriptreact = true,
+            typescript = true, typescriptreact = true,
+            json = true, jsonc = true, markdown = true, yaml = true,
+        }
         if not client:supports_method('textDocument/willSaveWaitUntil')
             and client:supports_method('textDocument/formatting')
             and not excluded_filetypes[vim.bo[buf].filetype]
@@ -101,6 +108,28 @@ vim.lsp.config['luals'] = {
             telemetry = { enable = false },
         },
     },
+}
+
+vim.lsp.config['html'] = {
+    cmd = { 'vscode-html-language-server', '--stdio' },
+    filetypes = { 'html', 'templ' },
+    root_markers = { 'package.json', '_config.yml', '.git' },
+    capabilities = caps,
+    init_options = {
+        provideFormatter = false, -- formatted by conform.nvim (prettierd)
+        configurationSection = { 'html', 'css', 'javascript' },
+        embeddedLanguages = { css = true, javascript = true },
+    },
+}
+
+vim.lsp.config['emmet_language_server'] = {
+    cmd = { 'emmet-language-server', '--stdio' },
+    filetypes = {
+        'html', 'css', 'scss', 'less',
+        'javascriptreact', 'typescriptreact', 'markdown',
+    },
+    root_markers = { 'package.json', '_config.yml', '.git' },
+    capabilities = caps,
 }
 
 vim.lsp.config['cssls'] = {

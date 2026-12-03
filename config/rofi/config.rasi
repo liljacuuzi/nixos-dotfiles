@@ -3,14 +3,14 @@ configuration {
     icon-theme: "Papirus-Dark";
     show-icons: true;
     terminal: "st";
-    drun-display-format: "{icon} {name}";
+    drun-display-format: "{name}";
     location: 0;
     disable-history: false;
     sidebar-mode: true;
-    display-drun: " ";
-    display-run: " ";
-    display-window: " ";
-    display-power-menu: "⏻ ";   // optional nice label
+    display-drun: "  Apps";
+    display-run: "  Run";
+    display-window: "  Windows";
+    display-power-menu: "⏻  Power";
 
     // vim keybindings
     kb-row-up: "Up,Control+k";
@@ -24,7 +24,7 @@ configuration {
     kb-remove-char-back: "BackSpace";
     kb-move-char-forward: "Control+f";
     kb-mode-complete: "Control+o";
-    // Keybindings to cycle between modes (drun -> window -> power-menu)
+    // Keybindings to cycle between modes (drun -> window -> run -> power-menu)
     kb-mode-next: "Shift+Right,Control+Tab";
     kb-mode-previous: "Shift+Left,Control+ISO_Left_Tab";
 }

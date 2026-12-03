@@ -186,20 +186,40 @@ notebook > header tab:checked {
     border-bottom: 2px solid {{ colors.primary.default.hex }};
 }
 
-/* Menus & Popovers */
+/* Menus & Popovers (Material You M3 rounded cards) */
 menu,
 .menu,
+.context-menu,
 popover,
-popover.background {
+popover.background,
+popover > contents {
     background-color: {{ colors.surface_container_high.default.hex }};
     color: {{ colors.on_surface.default.hex }};
     border: 1px solid {{ colors.outline_variant.default.hex }};
+    border-radius: 16px;
+    padding: 6px;
+}
+
+menu menuitem,
+.menu menuitem,
+popover modelbutton {
+    border-radius: 12px;
+    padding: 6px 12px;
+    margin: 1px 0;
+    transition: background-color 110ms ease, color 110ms ease;
 }
 
 menuitem:hover,
 modelbutton:hover {
     background-color: {{ colors.primary.default.hex }};
     color: {{ colors.on_primary.default.hex }};
+    border-radius: 12px;
+}
+
+menu separator,
+popover separator {
+    background-color: {{ colors.outline_variant.default.hex }};
+    margin: 5px 10px;
 }
 
 /* Scrollbars */

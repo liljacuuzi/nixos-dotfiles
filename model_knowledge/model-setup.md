@@ -1,6 +1,6 @@
 # Model Setup & Architecture Guide (`nixos-dotfiles`)
 
-This document is a reference for future AI sessions working on this NixOS configuration (`nixos-laptop`, Lenovo Legion 15IAX11 with OLED panel, `oxwm` on X11/XLibre, `st-flexipatch`, `SilentSDDM`, and `matugen 4.2.0`). It consolidates every user prompt, final working change, design philosophy, and hard-won gotcha across **all** AGY conversations for this repo (`f72fd15e`, `3938e174`, `83a39ebd`, `14d826cd`, `285ec380`, `9505f080`, `8590e3a6`, `d50f9e47`, `21a190c5`, `d17178aa`, `4d2794d6`/`dad00d6`, `7df1fd68`/`1f5fce4`+`c945fe9`+`a117aeb`, `afb9a93c`, `e94872b6`, `2e01c21b`, `4421572a`, `f069584a`). Superseded intermediate setups (such as `pywal16`, the initial Base16 shell templates, and `xsecurelock`) are intentionally omitted in favor of the final working configuration.
+This document is a reference for future AI sessions working on this NixOS configuration (`nixos-laptop`, Lenovo Legion 15IAX11 with OLED panel, `oxwm` on X11/XLibre, `st-flexipatch`, `SilentSDDM`, and `matugen 4.2.0`). It consolidates every user prompt, final working change, design philosophy, and hard-won gotcha across **all** AGY conversations for this repo (`f72fd15e`, `3938e174`, `83a39ebd`, `14d826cd`, `285ec380`, `9505f080`, `8590e3a6`, `d50f9e47`, `21a190c5`, `d17178aa`, `4d2794d6`/`dad00d6`, `7df1fd68`/`1f5fce4`+`c945fe9`+`a117aeb`, `afb9a93c`, `e94872b6`, `2e01c21b`, `4421572a`, `f069584a`, `f6254609`, `2a4b70c7`, `9a642354`, `5584d63f`, `09adf773`, `7a0b4db8`, `19c2f778`, `f0351224`, `d147f0e3`, `02217b39`, `af89ef90`, `988ac8c4`, `11ecd72d`, `b2397e91`, `49f66c19`, `c3fc4198`, `6d4567bd`, `36008650`, `e371cc1f`, `7ebb1b87`, `a0116d40`). Superseded intermediate setups (such as `pywal16`, the initial Base16 shell templates, `xsecurelock`, and `programs.bash`) are intentionally omitted in favor of the final working configuration.
 
 ---
 
@@ -20,10 +20,33 @@ This file exists to **minimize token usage in future LLM sessions** by providing
 
 ## System & Workflow Conventions
 
-- **Host / Rebuild:** `nixos-laptop` via `nrs` (`sudo nixos-rebuild switch --flake ~/nixos-dotfiles#nixos-laptop`).
+- **Host / Rebuild (Passwordless `nrs`):** `nixos-laptop` via `nrs` (Zsh alias in `home.nix` for `sudo nixos-rebuild switch --flake "$HOME/nixos-dotfiles#nixos-laptop"`). `/run/current-system/sw/bin/nixos-rebuild` has a `NOPASSWD` rule in `configuration.nix`'s `security.sudo.extraRules`, so **rebuilds do not require a sudo password**. From non-interactive Bash/AI tool shells, invoke `zsh -ic nrs` (verified working end-to-end) or run `sudo /run/current-system/sw/bin/nixos-rebuild switch --flake "$HOME/nixos-dotfiles#nixos-laptop"` directly.
+- **NixOS Module Structure (`units-nix/`):** `configuration.nix` (~75 lines) holds only core host/user/Nix/sudo settings and imports `./units-nix` (`units-nix/default.nix`), which aggregates categorized modules (`ai`, `boot`, `desktop`, `gaming`, `graphics`, `hardware`, `networking`, `power`, `session`). Remember to stage any newly added `.nix` files with `git add` before running `nrs` so the Git-backed flake sees them.
 - **Window Manager & Display:** `oxwm` (X11 / XLibre). The user frequently uses **workspace 1** on `DISPLAY=:0` (e.g., watching YouTube); **always run visual tests and screenshots inside an isolated `Xvfb :99` display** so `:0` is never disturbed.
 - **Dynamic Theming Engine:** `matugen 4.2.0` invoked by `scripts/theme-switch.sh` (`themeswitch`) using `MATUGEN_SCHEME="scheme-fidelity"` and `--mode dark --source-color-index 0`. Generated files live in `~/.cache/matugen/`.
 - **Hardware Constraint (OLED):** The laptop panel is OLED, so idle burn-in protection (`xscreensaver` playing after 60s of lockscreen inactivity) must be preserved.
+
+### Nix Module Placement Guide (Where to Put New Changes)
+
+| File | Put Here |
+| :--- | :--- |
+| `configuration.nix` | Host identity (`hostName`, `timeZone`, `defaultLocale`, `stateVersion`), `nix.settings`, `nixpkgs.config`, `users.users.*`, `security.sudo.extraRules`, `security.polkit`, `programs.zsh.enable`, `programs.nano.defaultEditor` / `EDITOR` & `VISUAL` env vars, base CLI tools (`vim`, `wget`, `git`, `psmisc`, `jq`, `dua`), or small system-wide settings that don't fit any category. |
+| `units-nix/boot.nix` | Bootloader (`systemd-boot`), kernel selection (`boot.kernelPackages`), `boot.consoleLogLevel`, `boot.kernelParams`, `boot.extraModprobeConfig`. |
+| `units-nix/graphics.nix` | GPU drivers (`services.xserver.videoDrivers`), `hardware.graphics` (Mesa/VA-API), `hardware.nvidia` (PRIME offload/power), and `specialisation.docked`. |
+| `units-nix/session.nix` | Login manager (`SilentSDDM`, `/var/cache/matugen-sddm` tmpfiles/activation), screenlock (`qylockMatugen`, `oxwm-lock*`, OLED `xscreensaver` helpers), PAM lock services, `programs.xss-lock`. |
+| `units-nix/desktop.nix` | X11/WMs (`services.xserver`, `oxwm`, `awesome`, `sessionCommands`), `picom`, notifications (`dunstPatched`, `oxwm-focus-firefox`), `xdg.portal`, `dconf`, `gvfs`/`udisks2`, `fonts.packages`, `environment.sessionVariables`, system-level `programs.firefox`/`programs.yazi`, and GUI/desktop system packages. |
+| `units-nix/networking.nix` | NetworkManager, firewall ports/trusted interfaces, VPN/mesh (`tailscale`), sync (`syncthing`), and remote desktop (`rustdesk`). |
+| `units-nix/power.nix` | `power-profiles-daemon`, `powertop`, `oxwm-battery-rate`, `battery-mode`/`ac-mode` power-switching units, and USB autosuspend / Mains AC-battery `udev` rules. |
+| `units-nix/hardware.nix` | Audio (`pipewire`, `rtkit`), Bluetooth, touchpad (`libinput`), printing (`cups`), firmware, Lenovo Legion hardware (`legion-laptop`, I2C, `openrgbPatched`, `oxwm-rgb-sync`, `048d` udev rules), and hardware monitors (`btop-cuda` + `security.wrappers.btop`). |
+| `units-nix/gaming.nix` | Steam, GameMode, Gamescope, and `services.flatpak` (currently `org.vinegarhq.Sober`). |
+| `units-nix/ai.nix` | Local AI/LLM daemons (`strata` CUDA 13 MoE server sharing Koharu's GGUF, `ollama-cuda`, `open-webui`) and their opt-in boot overrides. |
+| `home.nix` & `modules/*.nix` | User-level packages, Zsh aliases/prompt, dotfiles/symlinks (`config/*`), GTK/Qt/Firefox user theming, `systemd.user` daemons, or standalone user app packages (e.g., `modules/koharu.nix`, `modules/suckless.nix`, `modules/neovim.nix`). |
+
+- **Placement & Boundary Rules:**
+  - **AC/battery-toggled services:** Define the service + `ConditionACPower = true` in its category module (e.g., `units-nix/networking.nix` or `home.nix`), and add the stop/start commands to `battery-mode` / `ac-mode` in `units-nix/power.nix`.
+  - **Merged NixOS options (`udev`, kernel modules, packages):** Keep hardware device udev rules & kernel modules in `units-nix/hardware.nix`, power/autosuspend udev rules in `units-nix/power.nix`, and kernel boot params/modprobe in `units-nix/boot.nix` — NixOS merges them automatically.
+  - **Custom `let` derivations & cross-module calls:** Keep each custom package/script inside the module that owns it, use `../config/...` for repo-relative paths inside `units-nix/*.nix`, and invoke cross-module binaries via `/run/current-system/sw/bin/<bin>` to keep modules decoupled.
+  - **Adding a new module:** Create `units-nix/<category>.nix`, import `./<category>.nix` in `units-nix/default.nix`, and run `git add units-nix/<category>.nix` before `nrs`.
 
 ---
 
@@ -115,6 +138,144 @@ This file exists to **minimize token usage in future LLM sessions** by providing
      - *"alright do ahead with the changes"* → *"add this to `model_knowledge/model-setup.md` by showing the philosophy behind final solution, decisions made and the user prompts that got you there, and add polished instructions at the top for updating it so future LLM sessions cost fewer tokens."*
    - *User decisions:* Use `pkgs.btop-cuda` + least-privilege `security.wrappers.btop` (`cap_perfmon+ep`, `root:wheel`), show both dedicated GPU boxes by default (`shown_boxes = "cpu mem net proc gpu0 gpu1"`), clear `custom_gpu_name0`, and leave `btop = "btop"` in `home.nix`'s `configs` symlink map untouched.
 
+10. **Bash → Zsh Migration (`autosuggestion`, `syntaxHighlighting`, Custom `RPROMPT`) ([`f6254609`](conversation://f6254609-62ae-4f39-8a6e-0aad54c6700e), 2026-11-21):**
+    - *Prompts:*
+      - *"make sure the scripts and the modules that rely on these `.sh` scripts in `scripts/` won't be affected when you switch me from bash to zsh, alongside my bash shortcuts/aliases in `home.nix`."*
+      - *"remove `programs.bash` and switch `home.nix` over to `autosuggestion` + `syntaxHighlighting` without `oh-my-zsh`; use a custom `RPROMPT` showing exit code, background jobs, ≥3s execution timer, Nix shell indicator, and git branch/dirty/staged state."*
+      - *"style `PROMPT` and `RPROMPT` in an Agnoster/Powerline segmented arrow style (user/dir pills on the left `PROMPT`, and green clean / yellow dirty git pill, red `✘` error pill, ≥3s timer, jobs, and Nix shell on the right `RPROMPT`)."*
+    - *User decisions:* Drop `programs.bash` from `home.nix` completely, omit `oh-my-zsh`, keep Matugen shell coloring on `st`'s live-updating ANSI palette (no separate Zsh Matugen template), and render both `PROMPT` (right-pointing `` user/dir pills) and `RPROMPT` (left-pointing `` status/timer/git pills) in Powerline style.
+
+11. **Declarative Koharu (`koharu-rs/koharu`) Installation ([`2a4b70c7`](conversation://2a4b70c7-f0a1-4f53-a45c-d4ad1affb2c3), 2026-11-25):**
+    - *Prompts:*
+      - *"/plan can you figure out how to install koharu on nixos in a way that isn't hacky, ie use a well-known stable way of installing that can later be easilt removed if necessary. Look through `model_knowledge/model-setup.md` if necessary"*
+      - *"for question 1 go with option 1, for question 2 ill just invoke nvidia-offload koharu manually, for question 3 yes please"*
+    - *User decisions:* Package Koharu declaratively in a self-contained Home Manager module (`modules/koharu.nix`) using Nixpkgs's standard `pkgs.appimageTools.wrapType2`, keep the `koharu` binary unwrapped so NVIDIA PRIME offload is invoked manually via `nvidia-offload koharu`, and document the final setup in `model-setup.md`.
+
+12. **Declarative Antigravity Remote-Control Daemon (`agy remote-control`) with AC/Battery Power Switching ([`9a642354`](conversation://9a642354-7368-415b-b35a-6f53e5b9e307), 2026-11-29):**
+    - *Prompts:*
+      - *"can you enable `agy remote-control start` declaritvely in my nixos configuration. I want it so that when my laptop is not plugged into power, it follows the standard script already on my system and shuts off the remote-control start, but when i plug power back in it automaitcally launches agy remote-control again. Use `model_knowledge/model-setup.md` if necessary. Make sure that the power saving feature works before finishing, and add to the .md file once it is confirmed to be working by me."*
+      - *"Alright, go ahead with the changes you made, keeping in mind what the document states it eg preferred way of writing about the document and how to think about writing the documentation"*
+    - *User decisions:* Replace the imperative `agy remote-control start` unit with a declarative Home Manager `systemd.user.services.antigravity-cli-daemon` (`ConditionACPower = true`) and integrate stop/start into `configuration.nix`'s existing `battery-mode` and `ac-mode` services.
+
+13. **Material You (M3) Structural Redesign for Rofi & Dunst ([`5584d63f`](conversation://5584d63f-1646-42c3-b406-b35853958d5f), 2026-11-29):**
+    - *Prompts:*
+      - *"can you look over my current dunt and rofi theming (the actual style of the two and not just the colors, i still want matugen coloring) and see if they fit my current material you theming. If not, can you find popular github projects online and either directly use them or be inspired by them to make them match my theming, while making sure that its still matugen themeing. An example of a github would be dctxmei/rofi-themes. You can use `model_knowledge/model-setup.md` if needed. Use screenshots if needed to see how the two programs look and for before and afters."*
+      - *"go ahead and log it in the .md file following the exact specifications it has listed at the top. Think exactly as how it requests you to"*
+    - *User decisions:* Replace legacy pywal-era boxy geometry in both Rofi and Dunst with Material 3 (M3) tonal-elevation cards, pill controls, and `JetBrainsMono Nerd Font Propo` typography (inspired by `adi1090x/rofi`, `lr-tech/rofi-themes-collection`, `Soulsagate/hypr-material-you`, and `InioX/matugen-themes`), keeping 100% Matugen dynamic theming and all existing Dunst/Rofi keybinds and rules intact.
+
+14. **OXWM Bar Weather Block (`ipinfo.io` + Open-Meteo `gem_seamless` + AccuWeather Click) ([`09adf773`](conversation://09adf773-ea26-46aa-b2b0-05e526d32f40), 2026-11-29):**
+    - *Prompts:*
+      - *"can you make a weather block for my oxwm bar `config/oxwm`. I want it to simply just display the Temperature, Current UV, Sunrise and Sunset times. I dont need text distingiushing which is which, just make sure the information is showing in the way I just described, just make sure to include the degree symbol. Once clicked upon, it should bring me to accuweather of my approximate city. All of this logic should be run on a command llike `curl ipinfo.io/loc` to get info to curl weather for oxwm bar and for the link that goes to accuweather. This could be done through a script placed in `scripts`."*
+      - *"im just making sure, but does open-meteo allow generous api usage to where i most liekyl wont be banned if i just do regular laptop usage, and maybe sometimes a bit of rebooting as i do tend to configure my system and test things out."* → *"are there any alternatives to open-meteo and what are there rate limits. Preferbally one that uses the best quality Canadian data"* → *"stay on open-meteo and pin gem_seamless. Finally, add this into `model_knowledge/model-setup.md` following its strict requirements written (which are located at the top)"* → *"update it so that it shows the real temperature and then the feels like in round brackets right next to it with no spaces then the degree symbol"*
+    - *User decisions:* Display minimal label-free `<temp>(<feels_like>)° <uv> <sunrise> <sunset>` on the OXWM bar, stay on keyless Open-Meteo pinned to Environment Canada's `gem_seamless` model for Canadian accuracy (supplemented by Open-Meteo's default model for current UV), and open AccuWeather for the approximate `ipinfo.io` city on click.
+
+15. **Material You Frosted Glass (`st`, Rofi, Dunst) & Intel-Pinned `picom` v13 GLX ([`7a0b4db8`](conversation://7a0b4db8-d2c3-4244-bf95-3fa0a4f89688), 2026-11-29):**
+    - *Prompts:*
+      - *"/plan Im wondering if having a 95% transparency plus frost glass look for my terminal st, alongside dunst and rofi would look good as I currently have a material you theme. Use screenshots if necessary to see what my system currently looks like. Use `model_knowledge/model-setup.md` if necessary"*
+      - *"for question 1 do the recommended split of 95% st and 88% rofi/dunst, for question 2 do a heavier frost, for question 3, im okay with switching to glx but make sure it runs with intel igpu in offload mode as i wont to optimize my setup for battery life when im not plugged into ac. dont change how rounded rofi and dunst currently are. Write this into `model_knowledge/model-setup.md` once ive confirmed the setup is working as intended"*
+      - *"everything else seems good, but for some reason the rtx 5060 doesnt stay suspeneded on battery, instead saying active, coudl you diagnose the reason behind this"* → *"go ahead and confirm the document, and leave it as-is for now for the rtx 5060 d3cold regression"*
+    - *User decisions:* Use split background-only ARGB opacity (**95%** on `st`, **88%** `#...e0` on Rofi and Dunst) with heavier `dual_kawase` blur (`blur-strength = 7`), preserve existing M3 corner rounding (`28px` Rofi, `20px` Dunst), pin `picom --backend glx` to Intel Mesa GLX in PRIME offload mode, and leave `hardware.nvidia.package` (`615.78.08`) as-is despite the upstream Linux `7.3.5` RTD3 regression.
+
+16. **Declarative RustDesk Unattended Access (`rustdesk-flutter`) & AC/Battery Power Switching ([`19c2f778`](conversation://19c2f778-e8d8-4217-b3ab-c02403176102), 2026-11-29):**
+    - *Prompts:*
+      - *"how do i enable unattended acess for rustdesk"* → *"yes please go ahead, use `model_knowledge/model-setup.md` if necessary"*
+      - *"can you do the optional thing you stated, where it stops on battery and restarts on ac like the other programs. Also try using nrs, i enabled sudoless execution for it im pretty sure"* → *"yes please go ahead"*
+    - *User decisions:* Install `pkgs.rustdesk-flutter` system-wide with a declarative `systemd.services.rustdesk` (`rustdesk --service`), gate startup on AC power (`ConditionACPower = true`), and wire stop/start into `battery-mode` / `ac-mode` alongside `tailscaled`, `syncthing`, and `antigravity-cli-daemon`.
+
+17. **Declarative Tailscale Networking & AC-Only Battery Optimization ([`f0351224`](conversation://f0351224-9744-49ba-a0b0-2c89cbb093bb), 2026-11-29):**
+    - *Prompts:*
+      - *"can you make it so that tailscale works on my system, but make sure it still follows my overall battery saving optimization of my system where it turns on when my laptop is plugged in and turns off when it is disconnected from ac power. Use `model_knowledge/model-setup.md` if necessary."*
+      - *"can you make sure it works, just know that now nrs runs without needing password so run that instead of doing your previous command"* → *"go ahead and document it"*
+    - *User decisions:* Keep Tailscale fully declarative in `configuration.nix` with firewall/routing/operator support and `ConditionACPower = true` guards paired with existing `battery-mode` / `ac-mode` unit control.
+
+18. **RustDesk iPhone Remote-Control Fix (Tailscale Direct IP, SDDM X11 Auth & Auto-Lock Inhibition) ([`d147f0e3`](conversation://d147f0e3-cbce-4be8-b778-747f61132e1a), 2026-11-29–30):**
+    - *Prompts:*
+      - *"can you figure out why when trying to connect to rustdesk and remotely control my laptop from iphone that it just says connection refused. Use `model_knowledge/model-setup.md` if necessary. It may help that all of this is being done on a university network, specfically ubco secure"* → *"yes go ahead"* → *"go ahead"*
+      - *"can you change it so that the screenlock doesnt automatically apply if i have rustdesk running at all, doesnt matter if connection is happening or not. manually pressing the screenlock shortcut should still work though"* → *"update model-setup"*
+    - *User decisions:* Enable Direct IP Access (`direct-server = 'Y'`, TCP `21118`) in RustDesk so the iPhone connects over Tailscale (`tailscale0`, bypassing UBCO Secure client isolation and RustDesk public relays), add `xhost +SI:localuser:smalldog` declaratively so `rustdesk --server` can access X11 `:0` under SDDM's randomized `/tmp/xauth_*` cookie, and inhibit automatic locking (`xidlehook` + `xss-lock` via `--auto`) whenever RustDesk is running while keeping `Super+Shift+L` manual locking unconditional.
+
+19. **Modularized `configuration.nix` into `units-nix/` & Passwordless `nrs` Documentation ([`02217b39`](conversation://02217b39-55b7-4852-816a-db8b93aa4bd0), 2026-11-29):**
+    - *Prompts:*
+      - *"/plan could you make a plan on how to 'modularize' my configuration.nix file as it is currently around 1400 lines long. If you could, make a folder called units-nix which contains all of these modules, then just import it into configuration.nix. I want the modules to be split based off of categorization on what the code does, so there should be stuff like gaming.nix, session.nix (handling all lockscreen, silentddm, stuff), networking.nix, etc. Anything that can't be neatly put into a categorized .nix file can just be left in configuration.nix. Use `model_knowledge/model-setup.md` if needed. Finally, make sure to unit test that the system rebuilds properly, using nrs as it doesnt need sudo password. If model-setup.md doesnt acknowledge this, make sure to include it at the end after testing to see how you can use it"* → *"for 1 i prove, for 2 yes, for 3 go ahead. I approve"*
+    - *User decisions:* Split `configuration.nix` into 9 domain modules under `units-nix/` imported via `units-nix/default.nix`, keep `services.flatpak` (currently `org.vinegarhq.Sober`) in `units-nix/gaming.nix`, stage `units-nix/` in Git without committing so the flake can evaluate it, verify equivalence + rebuild via `nrs`, and document passwordless `nrs` usage in `model-setup.md`.
+
+20. **Material You Rofi Applets & Control Center Hub ([`af89ef90`](conversation://af89ef90-5961-453b-bb05-b447759012c2), 2026-11-29):**
+    - *Prompts:*
+      - *"/plan alright then considering how barebone oxwm bar is, what are some potential ways that I could do a rofi applet type thing for my system that extends the functionality of my system while adhering to the material you themeing. Use online github repositories like adi1090x/rofi and any other popular noes you find as inspiration. Use `nixos-dotfiles/model_knowledge/model-setup.md` if nessary"*
+      - *"yes, options 1 and 2 look good. Make sure that this is all done in the rofi-applets branch and implement everything"*
+      - *"can you just make sure all of the options inside the applets only take one click to activate instead of taking two clicks"*
+      - *"i noticed that when trying to join a different wifi network, that the applet didnt work well and i cant enter anything, it just cloeses the applet"*
+      - *"alright then can you merge and follow the script requirements written at the top of `nixos-dotfiles/model_knowledge` and add to the document, documenting everything according to what it says"*
+    - *User decisions:* Hybrid architecture (clickable `oxwm` bar popovers + unified Control Center hub keybind `Super+C`), top-right anchored cards under the bar + centered 4×2 visual wallpaper grid, all 7 applets (Audio/PipeWire, Wi-Fi+Tailscale/RustDesk, Bluetooth+`rfkill`, Power/Services, Wallpaper+Matugen scheme picker, Screenshot tile menu, `greenclip` Clipboard), single-click activation across all applets, narrowly-scoped `NOPASSWD` sudo rules for Bluetooth/RustDesk GUI toggles, and `Super+C` / `Super+V` / `Super+W` / `Super+Shift+P` keybinds.
+
+21. **Material You (M3) Firefox Chrome, Right-Click Menus, New Tab & GTK Popovers ([`988ac8c4`](conversation://988ac8c4-4a7c-4e16-8f02-65a18158e787), 2026-11-30):**
+    - *Prompts:*
+      - *"is there any way to modify firefox and its right click menu so that it uses material you themeing and uses matguen coloring. use `model_knowledge/model-setup.md` if necessary."*
+      - *"go with option 1. Follow material you theming. Ask me if its something that is up to personal preference."* → *(Selected: floating M3 pill tabs, filled primary accent pill hover on right-click menu items, and also style `about:newtab` + round GTK menus/popovers.)*
+      - *"go ahead and log it inot model-setup.md"*
+    - *User decisions:* Custom declarative `userChrome.css` bound to MatugenFox's live `browser.theme` variables (zero-restart `themeswitch`) with floating M3 pill tabs, pill URL bar, rounded `16px` floating right-click context menus with filled primary accent pill hover states, matching M3 `userContent.css` for `about:newtab`/`about:home`, and rounded `16px` GTK3/GTK4 menus/popovers in `colors-gtk.css`.
+
+22. **Declarative Steam Ricing with Millennium & Matugen (`Material-Theme`) ([`11ecd72d`](conversation://11ecd72d-0ec2-48da-b36d-c3f1cdcbf0ff), 2026-11-30):**
+    - *Prompts:*
+      - *"/plan is there any consistent or popular way to rice steam? i just want a couple of options"* → *"go ahead with milennium + matugen"* → *"make sure to use `model_knowledge/model-setup.md` while doing this, otherwise continue"* → *"[Approved] implementation_plan.md"* → *"go ahead and document it"*
+    - *User decisions:* Use Nixpkgs's built-in `pkgs.steamWithMillennium` (Millennium `v3.6.3`, no extra flake inputs), declaratively package `kuska1/Material-Theme` (`v1.5.22`) via Home Manager with `matugen.css` left writable for Matugen's live 1.5s hot-reload, and leave `~/.config/millennium/config.json` unmanaged so theme toggles (`Dark`/`OLED`, fonts, toolbar, plugins) remain editable directly inside Steam's UI.
+
+23. **Unified 75% Frosted Glass Opacity (`st`, Rofi, Dunst) ([`b2397e91`](conversation://b2397e91-c7b7-4e7e-8cc1-407b48e34525), 2026-11-30):**
+    - *Prompts:*
+      - *"while `model_knowledge/model-setup.md` does say that both rofi and dunst have the dual_kawase frosted glass look applied to them, i visually cant tell. Can you visually verify if this is the case. If it it is, could you tell me where i could modify the values to make it look more apparent"*
+      - *"would it look good for the st terminal background to also be 75% / bf, if so can you change it so it is like that. Would this pair together with rofi and dunst, and can you visually check to see if this combo looks good, and check what dunst looks like on top of a st termianl once the change is applied"*
+      - *"can you add all of this to `model_knowledge/model-setup.md` , following its strict rules"*
+    - *User decisions:* Lower frosted-glass background opacity uniformly across `st` (`alpha = 0.75`), Rofi (`#RRGGBBbf`), and Dunst (`#RRGGBBbf`) while keeping `picom`'s `dual_kawase` (`blur-strength = 7`) and existing M3 corner radii unchanged.
+
+24. **YouTube Music Desktop Integration (`wnpcli`, `WebNowPlaying`, Rofi Media Applet, Dunst & OXWM Bar) ([`49f66c19`](conversation://49f66c19-ceaf-41bb-9f05-b5a14eb1ff40), 2026-12-01):**
+    - *Prompts:*
+      - *"looking at `model_knowledge/model-setup.md`, can you suggest which music players would best match how my system functions, the way I design my system and the aesthetics"* → *"/plan for the youtube music option inside firefox, how would I enable playerctl so I could control it via keyboard even if I'm on a different tab, and how would I hook it up to my rofi/oxwm setup so it sends notifications."*
+      - *"add the compact block, notify on every track change + play/pause, add a media tile to the control center."*
+      - *"have it so that playerctl notifications only pop up when I'm on youtube music and not regular youtube. Also, add controls for loop and shuffle in both the rofi media applet menu and with shortcuts, make all the new media shortcuts similar so they're easy to remember."*
+      - *"is that extension available on firefox extensions or is this artisanal?"* → *"do option 1"* *(signed AMO `WebNowPlaying` + `wnpcli` + `Violentmonkey` shim).*
+      - *"the shuffle shortcuts work but in the media applet it doesn't properly update to say if it's shuffled or not... the loop shortcut displays the notification but doesn't actually toggle the option in youtube music. Finally, when I have youtube music open and then have a youtube tab open, the new youtube tab takes priority and accepts playerctl shortcuts — I want youtube.com to not access playerctl at all so my media controls only control youtube music."*
+      - *"add all the logic behind every action leading to the polished final product to `model_knowledge/model-setup.md`, following every single one of its strict documentation rules."*
+    - *User decisions:* Keep YouTube Music inside Firefox (already themed via MatugenFox) with signed AMO extensions only (no unsigned extension hacks), add a compact clickable OXWM bar now-playing block (`interval = 2`), fire Material You Dunst cards on track change and play/pause exclusively for `music.youtube.com`, expose live Loop (`Off`/`All`/`One`) and Shuffle (`On`/`Off`) in both `rofi-music.sh` (plus a Control Center `Media` tile) and cohesive `Super+Alt+*` shortcuts, and isolate `youtube.com` so media controls/bar/applet always target YouTube Music and ignore regular YouTube tabs.
+
+25. **Declarative `Strata` Local LLM Server Sharing Koharu's `Qwen3.6-35B-A3B` GGUF + 200K Context + CPU Vision + Open WebUI ([`c3fc4198`](conversation://c3fc4198-84f6-4142-a663-dcdc937d839c), 2026-12-01):**
+    - *Prompts:*
+      - *"can you research what would be the best model for writing code and general thinking / doing tasks that require intelligence on my hardware. I want the smartest possible with a context window of around 200k. Im using this reddit post as a reference `https://www.reddit.com/r/LocalLLaMA/s/N9bXtiJ3wP`"*
+      - *"step down to qwen3.4-35b a3b, but i have a question before doing this. Can i use this model for koharu, as currently i have qwen 3.6 35b a3b installed to do manga translation, and i dont want to double my storage usage for basically the same model, propose a few solutions to this if there is a way possible to use the strata model for koharu"*
+      - *"can you do option 1 and wire it into open webui, make sure to use the reddit posts recommendation if thats the best optimization, or try to find other optimizations that keep my use case in mind."*
+      - *"does it have vision capability?"* → *"yes please"* *(enable CPU vision and remove extra dropdown aliases)* → *"can you document the final solution in `model_knowledge/model-setup.md` for the local llm setup that points to koharus ai"*
+    - *User decisions:* Reuse Koharu's existing `Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf` (21.8 GiB) and matching `mmproj` in place (**0 GB duplicated**), run `Niko1221/Strata` declaratively as an on-demand systemd service (`strata.service` on `127.0.0.1:8081`) wired into Open WebUI (`http://localhost:8080`) with a single `qwen3.6-35b-a3b` entry, use **200K context (`204800`) + `--kv fp4`** for the 8 GB RTX 5060 / 32 GB RAM envelope, enable elastic **CPU vision** (`strata-vision`, `gpu = false`), and stop `strata.service` automatically in `battery-mode`.
+
+26. **Antigravity CLI (`agy`) & `st` Terminal Desktop Notifications + Audible Chime ([`6d4567bd`](conversation://6d4567bd-9d67-4384-a7df-4d96f314758a), 2026-12-01):**
+    - *Prompts:*
+      - *"can you make sure that agy cli displays notifications when it is done with its generation or is asking me for permission. use `model_knowledge/model-setup.md` if needed"*
+      - *"does it also send a sound notification that its occured."* → *"it should play for all st/AGY notifications with a subtle chime like you described"* → *"can you increase the sound of the notifcation, im not currently able to hear it if something else is playing ni the background"* → *"make it even louder and do a crispier chime like complete.oga"* → *"please go log it into model-setup.md following its strict rules"*
+    - *User decisions:* Display Material You Dunst notifications for `agy` CLI turn completion and permission/input prompts via native terminal OSC sequences in `st` (keeping `st-flexipatch` intact), and play a crisp, audible chime (`complete.oga` boosted to 160% over background audio) on every `st`/AGY notification.
+
+27. **Obsidian `1.15.1` Electron 43 Pin (Stuck Indexing & Internal PDF Viewer Fix) ([`36008650`](conversation://36008650-506f-4e24-899c-074bfdbae022), 2026-12-01):**
+    - *Prompts:*
+      - *"can you figure out why obsidian keeps indexing and wont open my pdfs inside obsidnan. use `model_knowledge/model-setup.md` if needed"*
+      - *"is electron 43 the defualt electron version for obsidian, and is electrion 45 i manually overided to do?"* → *"alright go ahead"* → *"add this to `model_knowledge/model-setup.md` following its strict rules"*
+    - *User decisions:* Pin Nixpkgs `obsidian` (`1.15.1`) to `pkgs.electron_43` (`43.8.12`) in `home.nix` via `obsidian.override` to match upstream Obsidian's bundled Electron `43.8.9`, instead of running on Nixpkgs's default `electron_45`.
+
+28. **System-Wide `nvim` Default Editor (`EDITOR` & `VISUAL` for `agy` & CLI Tools) ([`e371cc1f`](conversation://e371cc1f-5bba-44a7-a624-23729cdba109), 2026-12-02):**
+    - *Prompts:*
+      - *"/plan looking at `@[model_knowledge/model-setup.md]`, is my default editor set to nvim, if yes tell me if not tell me because agy opens up files in nano for some reason"*
+      - *"add it to systempackges, test to see if default really does become nvim, then document everything in the .md file, making sure to follow its strict documentation rules"*
+    - *User decisions:* Disable NixOS's default `nano` claim (`programs.nano.defaultEditor = false;`, keeping `nano` installed as a fallback), export `EDITOR = "nvim"` and `VISUAL = "nvim"` in both `configuration.nix` and `home.nix`, and include `neovim` in `configuration.nix`'s `environment.systemPackages` without enabling NixOS's `programs.neovim` wrapper.
+
+29. **On-Demand `agy acp` WebSocket Bridge for Agmente iOS (`agy-acp.service`) ([`7ebb1b87`](conversation://7ebb1b87-5677-4978-8133-268aea0a02be), 2026-12-02):**
+    - *Prompts:*
+      - *"/plan looking at `@[model_knowledge/model-setup.md]`, can you see how I would do it so that i can enable acp for agy in a similar format to how it is currently for tailscale or rustdesk. Ask me questions about implementation"*
+      - *"im running agmente on ios, can you tell me how I would connect to this laptop, including if its ws or wss, what to put for host and working directory"* → *"go ahead with the switch and do both 1 and 2"*
+    - *User decisions:* Run `@rebornix/stdio-to-ws@0.2.0` (`--persist --grace-period 604800 --port 8765`) wrapping `agy acp` as an on-demand `systemd.user` service (`agy-acp.service`) reachable over Tailscale (`ws://<tailscale-ip>:8765`), auto-stopped by `battery-mode` (never auto-started on AC), and toggled without `sudo` via Zsh aliases (`acp-start`/`acp-stop`, included in `remote-start`/`remote-stop`) and both Rofi Power (`rofi-power.sh`) and Network (`rofi-wifi.sh`) applets.
+
+30. **Declarative Neovim Plugins (`pkgs.wrapNeovim`), Non-Overlapping HTML/Web Tooling & Jekyll Live-Reload Commands ([`a0116d40`](conversation://a0116d40-5b11-4151-b481-d339ee9753ba), 2026-12-03):**
+    - *Prompts:*
+      - *"/plan can you figure out my nvim situation and how I would add plugins to nvim and what my package manger for plugins is. Use `@model_knowledge/model-setup.md` if necessary"* → *"/plan what are the advantages to my setup and the disadvantages, and how do they compare to established package mangers. Waht would be the best solution my system based on my system is configured to be declaritive/reproducible."* → *"for nvim_plugin_manager_comparsion.md, go with option 1 and implement that"*
+      - *"/plan can you find the best live-preview plugin that autoreloads when i write a change. I want to use this plugin to update my website which im running in `~/liljacuuzi.github.io/`. Suggest me any other good plugins if i want to be updating html code but dont add any yet"*
+      - *"for option 1 i want just neovim commands for jekyll, for option 2 i want all of tier 1 + autopairs + code formatting. Dont do one if they are overlapping in functionality, pick the better option of the two that are almost completely overlapping if there are any. Then tell me how to use the new plugins, update my plugins for nvim and then add it into the `@[model_knowledge/model-setup.md]` file using its strict documentation rules"*
+    - *User decisions:* Replace the imperative `config/nvim/lua/manage.lua` Git-cloner (`~/.local/share/nvim/plugins/`) with declarative Nix-managed plugins via `pkgs.wrapNeovim pkgs.neovim-unwrapped` in `modules/neovim.nix` while keeping `config/nvim/` live-editable via `mkOutOfStoreSymlink`; use native Neovim commands (`:JekyllPreview` / `:JekyllStop` / `:JekyllStatus` / `:JekyllLogs`) backed by `bundle exec jekyll serve --livereload` (`pkgs.ruby`) instead of a static-file preview plugin for the Jekyll + Minimal Mistakes site in `~/liljacuuzi.github.io/`; and add non-overlapping HTML/web tooling (`vscode-langservers-extracted`, `emmet-language-server`, `nvim-ts-autotag` + `html`/`css`/`markdown` Tree-sitter parsers, `nvim-autopairs`, and `conform.nvim` + `prettierd`).
+
 ---
 
 ## Part 0: Core System Foundation, Power Management, `st-flexipatch` & OXWM Constraints (`67031b1`–`e1923b0`)
@@ -136,7 +297,7 @@ This file exists to **minimize token usage in future LLM sessions** by providing
 - **`config/st/patches.h`, `config/st/config.mk`, `modules/suckless.nix`, `flake.nix`:** `SIXEL_PATCH 1` + `imlib2` / `libXrender` wired into both `modules/suckless.nix` and `devShells.x86_64-linux.suckless`.
 - **`config/oxwm/modules/screen-lock.lua`:** Direct `xidlehook` invocation (4m30s warning → 5m lock).
 - **`config/yazi/keymap.toml`:** `g u` → `cd /run/media/smalldog` (USB drive mount point).
-- **`home.nix`:** `themeswitch` bash alias (supports args + stdin piping) and `Papirus-Dark` symlinks.
+- **`home.nix`:** `themeswitch` shell alias (supports args + stdin piping) and `Papirus-Dark` symlinks.
 
 ---
 
@@ -153,7 +314,7 @@ This file exists to **minimize token usage in future LLM sessions** by providing
 - **Qt5 / Qt6 + `PCManFM-Qt` Dynamic Theming:** `qt5ct` (`21` palette roles/group) and `qt6ct` (`22` roles/group) use `Fusion` with `custom_palette = true` reading `~/.config/qt{5,6}ct/colors/matugen.conf` (`QT_QPA_PLATFORMTHEME="qt5ct"`). Because `pcmanfm-qt` ignores live `qt5ct` palette changes until restarted and requires explicit QSS styling for complete Material You coverage, `home.nix` wraps `pcmanfm-qt` via `symlinkJoin` to export `QT_QPA_PLATFORMTHEME="qt5ct"` and pass `-stylesheet ~/.cache/matugen/pcmanfm-qt.qss`, while `theme-switch.sh` cleanly quits and restarts running instances (preserving `--desktop` / `-d` flags).
 - **Live GTK 3/4 Reload via Alternating Themes:** GTK only reloads CSS when the theme name actually changes. `home.nix` defines identical `matugen-a` and `matugen-b` themes (importing `~/.cache/matugen/colors-gtk.css`, plus `Adwaita/gtk-contained-dark.css` for GTK3) in both `~/.local/share/themes` and `~/.themes`. `theme-switch.sh` alternates `Net/ThemeName` between `matugen-a` and `matugen-b` in `~/.config/xsettingsd/xsettingsd.conf`, sends `SIGHUP` to `xsettingsd`, and syncs `gsettings` + `gtk-{3.0,4.0}/settings.ini`.
 - **Anki Live Hot-Reload:** The custom `matugen` add-on (`config/anki/addons21/matugen/`) hooks Anki's Qt style init and webview content injection, and uses `QFileSystemWatcher` on `~/.cache/matugen/anki-reload` (touched by `theme-switch.sh`) to repaint open Anki windows live.
-- **Yazi Default Editor & Individual-File Symlinks:** Because `/etc/set-environment` exports `EDITOR="nano"` (and `home.nix`'s `programs.neovim.defaultEditor = true` is inactive without `programs.neovim.enable = true`), `config/yazi/yazi.toml` overrides only `[opener].edit` to `nvim %s` (`block = true`, `for = "unix"`), taking effect immediately in running X11 sessions without requiring a relogin. `~/.config/yazi/` **must remain a real directory** with individual file symlinks (`keymap.toml`, `yazi.toml`, `theme.toml`) — never a directory symlink to `config/yazi/`, which causes Home Manager to write symlinks into the repo and trigger `os error 40` circular symlink loops.
+- **Yazi Default Editor & Individual-File Symlinks:** `config/yazi/yazi.toml` keeps `[opener].edit` set to `nvim %s` (`block = true`, `for = "unix"`) alongside system-wide `EDITOR="nvim"` / `VISUAL="nvim"` (Part 28). `~/.config/yazi/` **must remain a real directory** with individual file symlinks (`keymap.toml`, `yazi.toml`, `theme.toml`) — never a directory symlink to `config/yazi/`, which causes Home Manager to write symlinks into the repo and trigger `os error 40` circular symlink loops.
 
 ### Files Changed (Still Active)
 - **`config/matugen/config.toml`:** Core `[config]` block (`version_check = false`, `fallback_color = "#7aa2f7"`, `source_color_index = 0`, `caching = false`) and Material You desktop/app templates (`sddm`, `dunst`, `rofi`, `oxwm`, `firefox`, `Obsidian`, `anki_qt`, `anki_webview`, `qt5ct`, `qt6ct`, `pcmanfm_qt`, `gtk`).
@@ -190,7 +351,7 @@ This file exists to **minimize token usage in future LLM sessions** by providing
 - **`config/matugen/templates/matugen-bat.tmTheme` & `config/bat/config`:** Material You + blended `custom_colors` TextMate theme for `bat` (`--theme="Matugen"`).
 - **`config/matugen/templates/alacritty-colors.toml` & `config/alacritty/alacritty.toml`:** Imports `~/.cache/matugen/alacritty-colors.toml` instead of static TokyoNight colors.
 - **Neovim (`config/nvim/lua/plugin-list.lua`, `config/nvim/after/plugin/colors.lua`, `config/nvim/after/plugin/one-liners.lua`, `config/matugen/templates/nvim-colors.json`, `config/matugen/templates/colors-nvim-term.lua`):** Replaced custom Base16 colorscheme (deleted `config/nvim/colors/matugen.lua` and `config/matugen/templates/colors-nvim.lua`) with `Senal-D-A-Gunaratna/matugen.nvim`, preserving `make_transparent()`, adding `apply_terminal_colors()` for `:Flterm`, and keeping `lualine` highlights intact.
-- **`home.nix`:** Updated `programs.bash.initExtra` (`PS1` uses dynamic ANSI `1;32`/`1;34` instead of hardcoded 256-color indices, sources `~/.cache/matugen/fzf-colors.sh`, exports `BAT_THEME="Matugen"`), and symlinked `bat/config` and `bat/themes/Matugen.tmTheme` → `~/.cache/matugen/bat.tmTheme`.
+- **`home.nix`:** Updated shell init (`programs.zsh.initContent` in Part 10: dynamic ANSI prompt colors, sources `~/.cache/matugen/sequences` + `fzf-colors.sh`, exports `BAT_THEME="Matugen"`), and symlinked `bat/config` and `bat/themes/Matugen.tmTheme` → `~/.cache/matugen/bat.tmTheme`.
 - **`scripts/theme-switch.sh`:** Added live `SIGUSR2` reload for `btop`/`.btop-wrapped`, `bat cache --build`, and `SIGUSR1` reload for `nvim`/`.nvim-wrapped`.
 
 ---
@@ -278,7 +439,7 @@ This file exists to **minimize token usage in future LLM sessions** by providing
 ### Files Changed
 - **`scripts/volume-status.sh` & `config/oxwm/config.lua`:** Added `volume-status.sh` and wired it into `oxwm.bar.block.shell` (`interval = 1`, `format = "{}"`).
 - **`scripts/notify.nix`, `config/dunst/dunstrc`, `config/matugen/templates/dunstrc`:** Unified `volume-notify` onto `dunstify -c volume|volume-muted` and added the `[volume_muted]` Dunst rule (`format = "<b>%s</b> (muted)\n%b"`).
-- **`scripts/yazi-matugen.sh`, `scripts/theme-switch.sh`, `config/oxwm/keybinds/keys.lua`, `config/oxwm/config.lua`, `home.nix`, `config/matugen/templates/yazi-theme.toml`:** Added `yazi-matugen.sh` live reload wrapper, `SIGUSR1` broadcast in `theme-switch.sh`, `Super+E` binding (`keys.lua`), `yazi` bash alias (`home.nix`), unconditional `xrdb -merge` on startup (`config.lua`), and `syntect_theme = "~/.cache/matugen/bat.tmTheme"` (`yazi-theme.toml`).
+- **`scripts/yazi-matugen.sh`, `scripts/theme-switch.sh`, `config/oxwm/keybinds/keys.lua`, `config/oxwm/config.lua`, `home.nix`, `config/matugen/templates/yazi-theme.toml`:** Added `yazi-matugen.sh` live reload wrapper, `SIGUSR1` broadcast in `theme-switch.sh`, `Super+E` binding (`keys.lua`), `yazi` shell alias (`home.nix`), unconditional `xrdb -merge` on startup (`config.lua`), and `syntect_theme = "~/.cache/matugen/bat.tmTheme"` (`yazi-theme.toml`).
 
 ---
 
@@ -312,17 +473,368 @@ This file exists to **minimize token usage in future LLM sessions** by providing
 
 ---
 
+## Part 10: Bash → Zsh Migration (`autosuggestion`, `syntaxHighlighting`, Custom `RPROMPT`)
+
+### Design Philosophy & Decisions
+- **System-Wide Zsh + Script Isolation:** `configuration.nix` sets `programs.zsh.enable = true;` and `users.users.smalldog.shell = pkgs.zsh;`, while NixOS keeps `bash` (`/bin/sh`, `/run/current-system/sw/bin/bash`) for scripts. All `scripts/*.sh` (`#!/usr/bin/env bash`), `scripts/notify.nix`, and `configuration.nix` `writeShellApplication`/`writeShellScriptBin` helpers run non-interactive Bash and never read `~/.bashrc`, so removing `programs.bash` from `home.nix` has zero side effects. `st` (`config/st/config.h`) automatically launches Zsh via `$SHELL` / `/etc/passwd`.
+- **Matugen ANSI Palette Integration (No Extra Template):** `PROMPT`, `RPROMPT`, `LS_COLORS`, `zstyle ':completion:*' list-colors`, `zsh-autosuggestions` (`fg=8` → `outline`), and `zsh-syntax-highlighting` all use standard terminal ANSI color slots (`0–15`). Because `st` swaps its ANSI palette live via `sequences` + `SIGUSR1`, running `themeswitch` updates even already-open Zsh prompts and highlights immediately.
+- **Clean Home Manager Zsh (`initContent`, Powerline `PROMPT` + `RPROMPT`, No Oh My Zsh):** Uses `programs.zsh.initContent` (not deprecated `initExtra`), quotes `"$HOME/nixos-dotfiles#nixos-laptop"` in `nrs`/`nrsu` so `#` cannot trigger Zsh globbing under `EXTENDED_GLOB`, and registers `_prompt_preexec`/`_prompt_precmd` via `add-zsh-hook` (avoiding collisions with plugin/`/etc/zshrc` hooks). `PROMPT` renders Powerline right-pointing arrow pills (`` / `U+E0B0`, green user → blue `%~` dir, red user when root), while `_prompt_precmd` captures `$?` on line 1, checks `${#jobstates}` (`zsh/parameter`), resets `cmd_secs` on empty Enters, and builds seamless left-pointing Powerline `RPROMPT` segments (`` / `U+E0B2`, dark `%F{black}` text on ANSI pill backgrounds) for exit code (`red`, `✘ <n>`), background jobs (`magenta`), ≥3s timer (`cyan`), `IN_NIX_SHELL` (`blue`), and git (`green` when clean, `yellow` with `+`/`*` when staged/dirty/untracked, `` / `U+E0A0`).
+
+### Files Changed
+- **`configuration.nix`:** Added `programs.zsh.enable = true;` and `users.users.smalldog.shell = pkgs.zsh;`.
+- **`home.nix`:** Removed `programs.bash`; configured `programs.zsh` (`enableCompletion`, `autosuggestion`, `syntaxHighlighting`, all `shellAliases`, Matugen `sequences`/`fzf-colors.sh`/`BAT_THEME`/`LS_COLORS`, Powerline `PROMPT`, and Powerline-segmented `RPROMPT`).
+
+---
+
+## Part 11: Declarative Koharu (`koharu-rs/koharu`) Installation
+
+### Design Philosophy & Decisions
+- **First-Party `pkgs.appimageTools.wrapType2` Over Source Builds or Imperative AppImages:** `koharu-rs/koharu` is not in `nixpkgs` or Flathub and has no upstream `flake.nix`, while its official GitHub releases ship a self-contained CEF + GTK4 + Rust ML `.AppImage` with bundled CUDA/cuDNN runtimes. Wrapping the pinned `koharu_${version}_amd64.AppImage` (`0.99.0`, no `v` prefix in release tags) with Nixpkgs's standard `appimageTools.wrapType2` provides a reproducible FHS `bubblewrap` sandbox without `nix-ld`, global `LD_LIBRARY_PATH` hacks, or fragile local Rust+CUDA+CEF builds.
+- **Exact ELF Dependencies & Desktop Integration:** `extraPkgs` supplies the verified `DT_NEEDED` libraries for `usr/bin/koharu` and `usr/bin/libcef.so` (`gtk4`, `graphene`, `gdk-pixbuf`, `cairo`, `pango`, `glib`, `fontconfig`, `nss`, `nspr`, `atk`, `at-spi2-atk`, `at-spi2-core`, `dbus`, `cups`, `alsa-lib`, `libxkbcommon`, `libdrm`, `mesa`, `vulkan-loader`, `systemdLibs`). `extraInstallCommands` extracts `usr/share/applications/koharu.desktop` (already `Exec=koharu`) and `usr/share/icons` so `rofi` discovers it cleanly.
+- **Opt-In NVIDIA PRIME Offload, CUDA 13.3 Driver & Trivial Removal:** Leaving `koharu` unwrapped preserves D3cold power savings by default; invoking `nvidia-offload koharu` uses the RTX 5060 via `/run/opengl-driver/lib` (bind-mounted into the FHS sandbox via `/run`). Koharu `0.99.0` requires CUDA `13.3` (`13030`, NVIDIA R610+); NixOS's default `nvidiaPackages.stable` (`595.112.07`, CUDA `13.2` / `13020`) causes Koharu to reject CUDA and fall back to CPU/Intel Vulkan, so `configuration.nix` sets `hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;` (`615.78.08`). Removing Koharu cleanly requires only deleting `modules/koharu.nix`, removing its 1-line import in `home.nix`, and running `nrs` (plus optionally deleting runtime model caches in `~/.local/share/koharu` / `~/.cache/koharu`).
+
+### Files Changed
+- **`modules/koharu.nix`:** Self-contained Home Manager module fetching and wrapping `koharu` `0.99.0` via `pkgs.appimageTools.wrapType2` with verified CEF/GTK4 `extraPkgs`, `.desktop` file, and icons.
+- **`home.nix`:** Added `./modules/koharu.nix` to `imports`.
+- **`configuration.nix`:** Set `hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;` (`615.78.08`) to satisfy Koharu's CUDA `13.3` (`13030`) driver requirement.
+
+---
+
+## Part 12: Declarative Antigravity Remote-Control Daemon (`antigravity-cli-daemon`) & AC/Battery Power Switching
+
+### Design Philosophy & Decisions
+- **Declarative User Unit Over Imperative `agy remote-control start`:** Running `agy remote-control start` imperatively writes `~/.config/systemd/user/antigravity-cli-daemon.service` with a hardcoded `/nix/store/<hash>-google-antigravity-cli-.../bin/agy` path, which breaks after `nrsu` + `sncgd` garbage collection. Defining `systemd.user.services.antigravity-cli-daemon` in `home.nix` keeps `ExecStart` pinned to `${inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli}/bin/agy remote-control serve` so upgrades automatically update and restart the unit, while preserving the exact upstream unit name (`antigravity-cli-daemon.service`) so `agy remote-control status` continues to work natively.
+- **AC-Only Startup Guard (`ConditionACPower = true`):** Adding `ConditionACPower = true` to `[Unit]` prevents `default.target` (with `users.users.smalldog.linger = true`) or Home Manager activation (`nrs`) from starting the daemon when booting or rebuilding on battery; on AC (`ACAD/online = 1`, with USB-C ports at `0`), it starts automatically.
+- **Clean Root-to-User Power Switching (`battery-mode` / `ac-mode`):** `configuration.nix`'s existing udev-triggered `battery-mode.service` and `ac-mode.service` run as `root` and control `smalldog`'s user manager directly via `systemctl --machine=smalldog@.host --user --no-block stop|start antigravity-cli-daemon.service || true` (supported natively by systemd 262 without `systemd-machined` or `su`/PAM session overhead). Stopping the systemd unit halts the daemon on battery without invoking `agy remote-control stop` (which would unregister the machine's Remote Control instance name), and `ac-mode` brings it right back when AC returns.
+
+### Files Changed
+- **`home.nix`:** Added `systemd.user.services.antigravity-cli-daemon` (`ConditionACPower = true`, `ExecStart = ".../bin/agy remote-control serve"`, `WantedBy = [ "default.target" ]`).
+- **`configuration.nix`:** Extended `systemd.services.battery-mode` and `systemd.services.ac-mode` to stop/start `antigravity-cli-daemon.service` via `systemctl --machine=smalldog@.host --user --no-block`.
+
+---
+
+## Part 13: Material You (M3) Structural Redesign for Rofi & Dunst
+
+### Design Philosophy & Decisions
+- **True M3 Geometry & Tonal Elevation (Not Just Color Swaps):** After the pywal → Matugen migration, both Rofi and Dunst kept legacy boxy tiling-WM geometry (`6px` window radius, `0px` square selection, `3px` outlines, `Monospace 11` in Rofi; `10px` radius and heavy `2px` bright `primary` borders in Dunst). Aligning them with `qylock` (`material-you-dark`) and M3 guidelines uses **tonal surface hierarchy** (`surface_container*` + subtle `1px` `outline_variant` hairlines) instead of thick accent borders, paired with large rounded containers and pill interactive elements.
+- **Rofi (`adi1090x/rofi` `type-7` + `Soulsagate/hypr-material-you` + `InioX/matugen-themes`):**
+  - Expanded `config/matugen/templates/rofi-colors.rasi` from 6 pywal variables to the full Material 3 dark token set (`surface_container*`, `primary_container`, `secondary_container`, `on_surface_variant`, `outline_variant`, `error_container`).
+  - Uses an `840px` `surface_container` dialog (`border-radius: 28px`, `1px` `outline_variant`), elevated `surface_container_highest` capsule search bar (`999px` pill with `"Search..."` placeholder), `16px`-rounded `primary`/`on_primary` active item highlight, `JetBrainsMono Nerd Font Propo 11`, and a bottom M3 pill `mode-switcher` (`secondary_container` active tab) exposing all 4 configured modes (`drun`, `window`, `run`, `power-menu`).
+  - Uses `transparency: "screenshot"` instead of `"real"` so `28px` rounded corners render cleanly without black ARGB corner artifacts on X11 with `picom`'s `xrender` backend (no GLX blur/glassmorphism dependency).
+- **Dunst (Material 3 Floating Cards):**
+  - Uses `20px` rounded `surface_container_high` (normal/OSD) and `surface_container_low` (low) cards (`error_container`/`error` for critical), `1px` `outline_variant` borders, `10px` card gaps, `16px`/`18px` padding, `icon_corner_radius = 10`, and `transparency = 0` (matching `configuration.nix`'s `100:class_g = 'Dunst'` picom rule).
+  - Applies M3 typographic hierarchy (`<span weight='bold' size='105%'>%s</span>\n<span alpha='80%'>%b</span>`, `line_height = 3`) and `8px` pill progress bars (`progress_bar_corner_radius = 4`, `1px` `outline_variant` track), while keeping `min_icon_size = 32` (required for `Papirus-Dark` icon directory resolution), `[volume_muted]`'s non-bold `(muted)` format, and `[firefox]`'s click-to-focus (`mouse_left_click = do_action, close_current`).
+
+### Files Changed
+- **`config/matugen/templates/rofi-colors.rasi`:** Full Material 3 dark token export for Rofi (`~/.cache/matugen/rofi-colors.rasi`).
+- **`config/rofi/matugen.rasi` & `config/rofi/config.rasi`:** M3 `28px` rounded dialog, capsule search bar, `16px` rounded selections, `JetBrainsMono Nerd Font Propo 11`, and pill `mode-switcher` (`Apps`, `Windows`, `Run`, `Power menu`).
+- **`config/matugen/templates/dunstrc` & `config/dunst/dunstrc`:** Synced M3 floating notification cards (`corner_radius = 20`, `icon_corner_radius = 10`, tonal surfaces, `1px` `outline_variant` borders, M3 typography hierarchy, and pill progress bars).
+
+---
+
+## Part 14: OXWM Bar Weather Block (`ipinfo.io` + Open-Meteo `gem_seamless` + AccuWeather Click)
+
+### Design Philosophy & Decisions
+- **Keyless Canadian-Grade Weather (`gem_seamless` + Open-Meteo UV):** Open-Meteo provides keyless non-commercial access (`10,000` calls/day, `5,000`/hr) and ingests Environment and Climate Change Canada's (ECCC) high-resolution **GEM** suite (`HRDPS` 2.5 km / `HRDPS West` 1 km / `RDPS` / `GDPS`). Because ECCC GEM does not publish a `uv_index` field (`models=gem_seamless` returns `uv_index: null` and Open-Meteo's `current=` endpoint only evaluates the first model listed), `scripts/weather-status.sh` makes two lightweight requests per refresh: `models=gem_seamless` for `temperature_2m`, `apparent_temperature`, and `daily=sunrise,sunset`, and default `best_match` for `current=uv_index` (~192 calls/day max, <2% of the free quota), formatting them strictly as `<temp>(<feels_like>)° <uv> <sunrise> <sunset>` with no extra labels.
+- **Persistent Disk Cache & Fast Recovery (`~/.cache/oxwm-weather/`):** Rather than polling network APIs directly on OXWM's block timer (which would waste quota on reboots/`Super+Shift+R` reloads or show `--` for 15 minutes if Wi-Fi isn't up at boot), `oxwm.bar.block.shell` runs at `interval = 60` while `weather-status.sh` caches `location.json` and `status.txt` on disk with a 15-minute (`900s`) TTL. Fresh reads take ~8ms with zero network calls, reboots/reloads make zero extra API calls, and offline/429 blips (e.g. `ipinfo.io`'s 1,000/day unauthenticated shared-IP cap) fall back to the last cached location/status.
+- **Single-Script Click-to-AccuWeather (`--open` + `oxwm-focus-firefox`):** Location comes from `https://ipinfo.io/json` (falling back to `https://ipinfo.io/loc`), giving both `lat,lon` for Open-Meteo and `city, region, country` for `https://www.accuweather.com/en/search-locations?query=<uri>`. Passing `--open` reuses the fresh location cache for instant opens, launches Firefox via `firefox --new-tab` (fallback `xdg-open`), and invokes `oxwm-focus-firefox` so clicking from another tag jumps straight to Firefox on tag 1. `config/oxwm/config.lua` builds the `command` and `click` paths with `os.getenv("HOME")` rather than `~` to guarantee path expansion regardless of how OXWM invokes `click`.
+
+### Files Changed
+- **`scripts/weather-status.sh`:** Executable Bash script handling `ipinfo.io` geolocation, Open-Meteo `gem_seamless` + UV fetching, 15-minute disk caching in `~/.cache/oxwm-weather/`, label-free `<temp>(<feels_like>)° <uv> <sunrise> <sunset>` output, and `--open` AccuWeather launch + `oxwm-focus-firefox`.
+- **`config/oxwm/config.lua`:** Added `oxwm.bar.block.shell` for `weather-status.sh` (`interval = 60`, `click = "... --open"`, Matugen `block_color`, `underline = true`) and divider right before the `datetime` block.
+
+---
+
+## Part 15: Material You Frosted Glass (`st`, Rofi, Dunst) & Intel-Pinned `picom` v13 GLX
+
+### Design Philosophy & Decisions
+- **Background-Only ARGB Opacity + Heavy Frost:** All three frosted surfaces (`st`, `Rofi`, and `Dunst`) use background-only ARGB opacity (**75%**, unified in Part 23: `alpha = 0.75` in `config/st/config.h` and `bf` hex alpha suffix on Matugen `surface_container` / `surface_container_high` / `surface_container_low` / `error_container`, superseding the initial 95%/88% `e0` split) with `dual_kawase` blur (`blur-strength = 7`) so frosted glass reads clearly without dimming text, icons, `1px` `outline_variant` borders, or M3 pills.
+- **Native `picom` v13 `rules` via `pkgs.writeText`:** `picom` v13 requires libconfig lists `( { ... }, { ... } )` for `rules`, whereas NixOS's `services.picom.settings` serializes Nix lists as `[ ... ]` arrays (syntax error in v13) and injects legacy `wintypes`/`active-opacity` keys. Keeping `services.picom = { enable = true; backend = "glx"; };` for systemd unit scaffolding while overriding `systemd.user.services.picom.serviceConfig.ExecStart` to load `pkgs.writeText "picom.conf"` gives clean, warning-free per-window `blur-background` and exact `corner-radius` clipping (`28` for `Rofi`, `20` for `Dunst`, `0` for `St`/`st-256color` and all other windows) so blur never bleeds past rounded M3 corners and never runs on Firefox, `mpv`, or `quickshell` (`qylock`).
+- **Intel iGPU Offload Pin & Docked Sync Compatibility:** Setting `Environment = lib.mkIf config.hardware.nvidia.prime.offload.enable [ "__GLX_VENDOR_LIBRARY_NAME=mesa" "__NV_PRIME_RENDER_OFFLOAD=0" ];` on `systemd.user.services.picom.serviceConfig` guarantees `picom --backend glx` opens only Intel Mesa (`/dev/dri/renderD128`, `libGLX_mesa.so`) in default PRIME offload mode while automatically omitting the Mesa pin in `specialisation.docked` (preserving `allow_rgb10_configs=false` in both modes).
+- **Rofi & Dunst ARGB Surface Transitions:** Rofi switches from XRender-era `transparency: "screenshot"` to `transparency: "real"` with `@surface-container-glass` (`{{ colors.surface_container.default.hex }}bf`); Dunst keeps `transparency = 0` and uses `#RRGGBBbf` on card `background` fields so typography, `Papirus-Dark` icons, and pill progress bars stay 100% opaque.
+
+### Files Changed
+- **`configuration.nix`:** Switched `services.picom` to `backend = "glx"`, added native `picom` v13 `pkgs.writeText "picom.conf"` (`dual_kawase`, `blur-strength = 7`, scoped `rules` for `St`/`st-256color`, `Rofi` `28px`, `Dunst` `20px`, `quickshell`), and added `lib.mkIf config.hardware.nvidia.prime.offload.enable` Intel Mesa GLX env pins.
+- **`config/matugen/templates/rofi-colors.rasi` & `config/rofi/matugen.rasi`:** Added `surface-container-glass` (`#RRGGBBbf`) and switched `window` to `transparency: "real"` + `background-color: @surface-container-glass` (preserving `border-radius: 28px`).
+- **`config/matugen/templates/dunstrc` & `config/dunst/dunstrc`:** Appended `bf` alpha to card `background` colors while keeping `transparency = 0` and `corner_radius = 20`.
+
+---
+
+## Part 16: Declarative RustDesk Unattended Access (`rustdesk-flutter`) & AC/Battery Power Switching
+
+### Design Philosophy & Decisions
+- **Custom Systemd Client Unit (No Upstream NixOS Client Module):** Nixpkgs provides `services.rustdesk-server` (`hbbs`/`hbbr`) for self-hosting relays, but no `services.rustdesk` module for the client. Installing `pkgs.rustdesk-flutter` in `environment.systemPackages` and defining `systemd.services.rustdesk` (`User = "root"`, `ExecStart = "${pkgs.rustdesk-flutter}/bin/rustdesk --service"`, `KillMode = "mixed"`, `LimitNOFILE = 100000`, `Restart = "on-failure"`) mirrors RustDesk's upstream Linux daemon so it survives reboots and lock/login screens (SDDM + `oxwm` X11) and spawns `rustdesk --server` for `smalldog`.
+- **NixOS Runtime `path` & Existing X11/Firewall Fit:** Because `rustdesk --service` shells out to `sudo`/`loginctl`/`ps`/`awk`/`grep` when managing user sessions, `systemd.services.rustdesk.path` explicitly includes `rustdesk-flutter`, core utilities, `systemd`, `util-linux`, `"/run/wrappers"`, and `"/run/current-system/sw"`. Existing X11 (`oxwm` + `SilentSDDM`, avoiding Wayland screen-capture portal prompts), `security.polkit.enable = true`, `xhost +SI:localuser:root` + `xhost +SI:localuser:smalldog`, and `tailscale0` in `networking.firewall.trustedInterfaces` satisfy display, auth, and direct-IP needs without extra plumbing.
+- **AC-Only Power Management (`ConditionACPower = true` + `battery-mode`/`ac-mode`):** Consistent with `tailscaled`, `syncthing`, and `antigravity-cli-daemon`, `systemd.services.rustdesk` sets `unitConfig.ConditionACPower = true` so boots/rebuilds on battery never launch it, while `battery-mode` stops `rustdesk.service` on unplug and `ac-mode` restarts it when AC returns.
+
+### Files Changed
+- **`configuration.nix`:** Added `pkgs.rustdesk-flutter` to `environment.systemPackages`, added `systemd.services.rustdesk` (`ConditionACPower = true`, `rustdesk --service`), and added `rustdesk.service` to `systemd.services.battery-mode` (stop) and `systemd.services.ac-mode` (start).
+
+---
+
+## Part 17: Declarative Tailscale Networking & AC-Only Battery Optimization
+
+### Design Philosophy & Decisions
+- **Complete NixOS Firewall & Routing Integration:** Enabling only `services.tailscale.enable = true` leaves UDP `41641` firewalled (forcing DERP relays), `tailscale0` untrusted (dropping incoming peer traffic), and strict `rp_filter = 1` (breaking exit nodes / subnet routes). Configuring `openFirewall = true`, `useRoutingFeatures = "client"` (`rp_filter = 2` loose mode), `networking.firewall.trustedInterfaces = [ "tailscale0" ]`, and `extraSetFlags = [ "--operator=smalldog" ]` enables direct WireGuard peering, tailnet reachability, MagicDNS (`openresolv`), and passwordless `tailscale` CLI control for `smalldog`.
+- **AC-Only Boot/Rebuild Guard + Automatic Reconnect:** Adding `ConditionACPower = true` to both `systemd.services.tailscaled` and `systemd.services.tailscaled-set` ensures booting or running `nrs` on battery never starts `tailscaled` (and prevents `tailscaled-set` from failing when `tailscaled` is skipped). On AC disconnect, `battery-mode.service` stops `tailscaled.service` (running `ExecStopPost=tailscaled --cleanup` to tear down `tailscale0` and restore DNS without setting `WantRunning=false`); on AC reconnect, `ac-mode.service` starts `tailscaled.service`, which automatically rejoins the tailnet from persisted `/var/lib/tailscale/tailscaled.state` (`WantRunning = true`).
+
+### Files Changed
+- **`configuration.nix`:** Expanded `services.tailscale` (`openFirewall = true`, `useRoutingFeatures = "client"`, `extraSetFlags = [ "--operator=smalldog" ]`), added `ConditionACPower = true` to `systemd.services.tailscaled` and `systemd.services.tailscaled-set`, and added `networking.firewall.trustedInterfaces = [ "tailscale0" ]`.
+
+---
+
+## Part 18: RustDesk Direct IP (Tailscale), SDDM X11 Authorization & Auto-Lock Inhibition
+
+### Design Philosophy & Decisions
+- **Direct IP Over Tailscale for Restricted Networks (UBCO Secure):** University Wi-Fi (`ubco secure`) enforces client isolation and intermittently drops STUN/WebRTC hole-punching and RustDesk public relays. Enabling Direct IP Access (`direct-server = 'Y'` under `[options]` in `~/.config/rustdesk/RustDesk2.toml`) makes `rustdesk --server` listen on TCP `21118`, which is automatically reachable over `tailscale0` (already in `networking.firewall.trustedInterfaces`) without opening port `21118` on the public Wi-Fi interface.
+- **SDDM Randomized `XAUTHORITY` & Local X11 Access (`xhost +SI:localuser:smalldog`):** SDDM stores the active session's X11 cookie in a randomized `/tmp/xauth_*` path while `~/.Xauthority` remains 0 bytes. Because `rustdesk --service` spawns `rustdesk --server` as `smalldog` with `XAUTHORITY=/home/smalldog/.Xauthority`, having only `xhost +SI:localuser:root` caused Xorg to reject `rustdesk --server` (`Authorization required, but no authorization protocol specified`, breaking screen capture, `cm`, and `xdo` input). Adding `${pkgs.xhost}/bin/xhost +SI:localuser:smalldog || true` to `services.xserver.displayManager.sessionCommands` authorizes `smalldog`'s background X11 clients across every login without relying on `~/.Xauthority`.
+- **Auto-Lock Inhibition While RustDesk Is Running (`--auto` Guard):** Both `oxwm-lock-warn` and `oxwm-lock` in `units-nix/session.nix` accept an optional `--auto` flag that exits early via `rustdeskRunning` (`systemctl is-active --quiet rustdesk.service` or `pgrep -x 'rustdesk|\.rustdesk-wrapp'`). Both automated lock triggers—`xidlehook` (`config/oxwm/modules/screen-lock.lua`) and `programs.xss-lock` (`units-nix/session.nix`, which also fires on X11's 10-minute ScreenSaver timeout)—pass `--auto`, preventing automatic idle locking whenever RustDesk is running, while `Super+Shift+L` (`config/oxwm/keybinds/keys.lua`) still invokes plain `oxwm-lock` so manual locking always works.
+
+### Files Changed
+- **`units-nix/desktop.nix` (originally `configuration.nix`):** Added `${pkgs.xhost}/bin/xhost +SI:localuser:smalldog || true` to `services.xserver.displayManager.sessionCommands`.
+- **`units-nix/session.nix`:** Added `rustdeskRunning` `--auto` guard to `oxwm-lock-warn` and `oxwm-lock`, and set `programs.xss-lock.lockerCommand = "/run/current-system/sw/bin/oxwm-lock --auto"`.
+- **`config/oxwm/modules/screen-lock.lua`:** Passed `--auto` to `oxwm-lock-warn` and `oxwm-lock` in `xidlehook` timers.
+- **`~/.config/rustdesk/RustDesk2.toml` (runtime user config):** Enabled `direct-server = 'Y'` under `[options]` so `rustdesk --server` listens on TCP `21118` for Tailscale Direct IP connections.
+
+---
+
+## Part 19: Modularized NixOS Configuration (`units-nix/`) & Passwordless `nrs`
+
+### Design Philosophy & Decisions
+- **Directory-Hub Import (`./units-nix`):** `configuration.nix` (reduced from 1,452 lines to 75 lines) keeps only host identity (`hostName`, `timeZone`, `defaultLocale`, `stateVersion`), Nix/nixpkgs settings, `security.polkit`, `programs.zsh`, `users.users.smalldog` (with `linger = true` consolidated), `security.sudo.extraRules`, and base CLI packages (`vim`, `wget`, `git`, `psmisc`, `jq`), and imports `./units-nix` (`units-nix/default.nix`). `flake.nix` stays untouched.
+- **Self-Contained Domain Modules & Clean Decoupling:** Each custom derivation/script (`silentSDDMTheme`, `qylockMatugen`, `oxwm-lock*`, `dunstPatched`, `oxwm-focus-firefox`, `openrgbPatched`, `oxwm-rgb-sync`, `oxwm-battery-rate`) lives alongside the NixOS options that consume it, updating relative patch/QML paths from `./config/...` to `../config/...`. `units-nix/power.nix`'s `battery-mode`/`ac-mode` invokes `/run/current-system/sw/bin/oxwm-rgb-sync` (matching `oxwm-lock` and `scripts/notify.nix`) so `power.nix` stays decoupled from `hardware.nix`. NixOS natively merges list/string options (`environment.systemPackages`, `boot.kernelModules`, `services.udev.extraRules`, `services.xserver`) across modules.
+- **Passwordless `nrs` in Agent Shells:** Because `security.sudo.extraRules` grants `NOPASSWD` to `/run/current-system/sw/bin/nixos-rebuild` and `nrs` is a Zsh alias in `home.nix`, non-interactive Bash tool sessions can invoke `zsh -ic nrs` directly (or `sudo /run/current-system/sw/bin/nixos-rebuild switch --flake "$HOME/nixos-dotfiles#nixos-laptop"`) without a sudo password prompt.
+
+### Files Changed
+- **`configuration.nix`:** Slimmed to 75-line core entrypoint importing `./hardware-configuration.nix` and `./units-nix`.
+- **`units-nix/default.nix`:** Hub importing all 9 domain modules.
+- **`units-nix/ai.nix`:** `services.ollama` (`ollama-cuda`) and `services.open-webui` (port `8080`), both disabled at boot.
+- **`units-nix/boot.nix`:** `systemd-boot`, CachyOS `bore-lto` kernel, `boot.consoleLogLevel`, `boot.kernelParams`, `boot.extraModprobeConfig`.
+- **`units-nix/desktop.nix`:** `oxwm-focus-firefox`, `dunstPatched`, `services.xserver` (`oxwm`/`awesome`, DPI, `sessionCommands`), `picom` v13 GLX frosted glass, `gvfs`/`udisks2`, `xdg.portal`, `dconf`, `programs.yazi`, `environment.sessionVariables`, `programs.firefox.preferences`, `fonts.packages`, and desktop packages.
+- **`units-nix/gaming.nix`:** `programs.gamemode`, `programs.steam`, `programs.gamescope`, and `services.flatpak` (Flathub + `org.vinegarhq.Sober`).
+- **`units-nix/graphics.nix`:** `services.xserver.videoDrivers`, `hardware.graphics` (Intel VA-API/Mesa), `hardware.nvidia` (PRIME offload), and `specialisation.docked` (PRIME sync).
+- **`units-nix/hardware.nix`:** `openrgbPatched`, `oxwm-rgb-sync`, firmware, PipeWire/rtkit audio, Bluetooth, `libinput`, on-demand CUPS printing, OpenRGB + I2C + `legion-laptop` kernel modules + `048d` udev rules, `btop-cuda` + `security.wrappers.btop`.
+- **`units-nix/networking.nix`:** NetworkManager, firewall ports & `tailscale0`, Tailscale (+ AC-only guards), Syncthing, and RustDesk (`rustdesk-flutter` + `systemd.services.rustdesk`).
+- **`units-nix/power.nix`:** `oxwm-battery-rate`, `power-profiles-daemon`, `powertop` (+ USB HID/audio `postStart`), `battery-mode` / `ac-mode` services, and USB autosuspend + Mains AC/Battery udev rules.
+- **`units-nix/session.nix`:** `silentSDDMTheme`, `qylockMatugen`, `oxwm-lock-helpers` (`oxwm-oled-saver-win`, `oxwm-wait-input`), `oxwm-lock`/`warn`/`dismiss`, `services.displayManager.sddm`, `/var/cache/matugen-sddm` tmpfiles & activation, `security.pam.services.qylock`, and `programs.xss-lock`.
+
+---
+
+## Part 20: Material You Rofi Applets & Control Center Hub
+
+### Design Philosophy & Decisions
+- **Zero Extra Matugen Templates & Frosted Glass Alignment:** All three applet themes (`popover-grid.rasi`, `popover-list.rasi`, `wallpaper-grid.rasi`) `@import "~/.cache/matugen/rofi-colors.rasi"` and preserve `border-radius: 28px` + `background-color: @surface-container-glass`, automatically inheriting live `themeswitch` Material You tokens and `picom` v13's `class_g = 'Rofi'` `dual_kawase` blur (`corner-radius = 28`) without adding any Matugen templates.
+- **Hybrid OXWM Bar Popovers + Control Center Hub:** Because `oxwm`'s bar has no native popups/sliders, clicking **Battery** opens `rofi-power.sh`, clicking **Volume** opens `rofi-audio.sh`, and clicking the far-right `󰒓` block (or pressing `Super+C`) opens `rofi-control-center.sh` (an `adi1090x/rofi`-inspired 2×4 M3 tile grid with live Wi-Fi/Volume/Battery/Profile status and `← Back` drill-down navigation).
+- **Single-Click Activation (`MousePrimary`) with Safe Password Prompt Override:** All three applet `.rasi` themes set `hover-select: true; me-select-entry: ""; me-accept-entry: "MousePrimary";` so hovering highlights an item and a single left-click activates it. For the Wi-Fi password prompt in `rofi-wifi.sh`, passing `printf '' |`, a `0.15s` X11 grab-release delay, and `-me-accept-entry "" -me-select-entry ""` prevents clicking the prompt from immediately submitting an empty password; unsaved `802.1X` enterprise networks (e.g., `eduroam`) fall back to `st -e nmtui`.
+- **Native System Backends & Instant Startup:** `rofi-audio.sh` parses `wpctl status` and switches sinks via `wpctl set-default` (avoiding `pactl`, which is not installed); `rofi-control-center.sh` and `rofi-wifi.sh` read the active SSID via `nmcli connection show --active` (never triggering a slow Wi-Fi rescan on open); `rofi-wallpaper.sh` caches `320x200` thumbnails in `~/.cache/rofi-wall-thumbs/` via `imagemagick` (`magick`) for instant 4×2 grid previews alongside a Matugen scheme switcher; `rofi-clipboard.sh` uses `pkgs.haskellPackages.greenclip` backed by a declarative `systemd.user.services.greenclip` unit in `home.nix` (Home Manager has no built-in `services.greenclip` module).
+- **Least-Privilege Passwordless GUI Toggles:** Six narrowly-scoped `NOPASSWD` rules in `configuration.nix` (`rfkill {unblock,block} bluetooth`, `systemctl {start,stop} bluetooth.service`, `systemctl {start,stop} rustdesk.service`) allow `rofi-bluetooth.sh`, `rofi-wifi.sh`, and `rofi-power.sh` to toggle battery-mode Bluetooth and on-demand services without a terminal password prompt.
+
+### Files Changed
+- **`config/rofi/applets/themes/{popover-grid,popover-list,wallpaper-grid}.rasi`:** Three M3 frosted-glass Rofi layouts (`510px` top-right tile grid, `470px` top-right list card, `980px` centered 4×2 wallpaper grid) with single-click activation.
+- **`scripts/rofi-applets/{rofi-control-center,rofi-audio,rofi-wifi,rofi-bluetooth,rofi-power,rofi-wallpaper,rofi-screenshot,rofi-clipboard}.sh`:** Eight self-contained applet scripts covering Control Center, PipeWire sinks/volume, NetworkManager Wi-Fi + Tailscale/RustDesk, Bluetooth + `rfkill`, Power profiles + Legion battery conservation + refresh rate + on-demand services, Wallpaper + Matugen scheme picker, `maim`/`xclip` Screenshot tiles, and `greenclip` Clipboard history.
+- **`config/oxwm/config.lua` & `config/oxwm/keybinds/keys.lua`:** Wired `click` handlers on Battery, Volume, and `󰒓` Control Center blocks; added `Super+C`, `Super+V`, `Super+W`, and `Super+Shift+P`.
+- **`home.nix`:** Added `pkgs.haskellPackages.greenclip`, `pkgs.imagemagick`, and `systemd.user.services.greenclip` (`WantedBy = [ "graphical-session.target" ]`).
+- **`configuration.nix`:** Added 6 scoped `NOPASSWD` `sudo` rules for `rfkill` Bluetooth and `systemctl` `bluetooth.service`/`rustdesk.service`.
+
+---
+
+## Part 21: Material You (M3) Firefox Chrome, Right-Click Context Menus, New Tab & GTK Popovers
+
+### Design Philosophy & Decisions
+- **Zero-Restart Live `themeswitch` via MatugenFox CSS Variables:** Firefox only parses `userChrome.css` once at startup, so `@import`ing a generated Matugen palette directly would require restarting Firefox on every wallpaper change. Instead, `config/firefox/userChrome.css` derives all Material 3 surface, container, outline, and accent tokens via `color-mix(in srgb, ...)` from Firefox's live `browser.theme.update()` variables (`--lwt-accent-color`, `--toolbar-bgcolor`, `--toolbar-field-background-color`, `--toolbar-field-focus-border-color`, `--autocomplete-popup-highlight-color`, etc.) that `MatugenFox` already updates live every 2s.
+- **Material 3 Geometry Across Chrome, Context Menus & Panels:** Styled floating pill tabs (`--m3-radius-pill`), pill URL bar with a `2px` primary focus ring and `20px` elevated dropdown card, and `16px` rounded floating `menupopup`/`panel` cards (targeting Firefox's `--panel-*` tokens + `menupopup::part(content)` so rounded corners don't clip behind square outer boxes). Right-click menu items (`menuitem`/`menu`) and the `#context-navigation` Back/Forward/Reload/Bookmark pill row highlight with a filled Matugen primary accent pill (`--m3-primary` / `--m3-on-primary`), matching Rofi and GTK menus.
+- **Cohesive New Tab & GTK Menus:** `config/firefox/userContent.css` styles `about:newtab`, `about:home`, and `about:privatebrowsing` (pill search bar, `20px` rounded shortcut tiles/cards) by `@import`ing `matugen-colors.css` (symlinked to `~/.config/matugen/generated/firefox_websites.css`). `config/matugen/templates/colors-gtk.css` was updated with matching `16px` rounded menus/popovers and `12px` pill hover states so GTK dialogs/menus match Firefox.
+- **Home Manager Owns the Active `firefox` Binary:** `which firefox` resolves to `/etc/profiles/per-user/smalldog/bin/firefox` (built by `home.nix`'s `programs.firefox`), not NixOS's system-level `programs.firefox`. Enabling `toolkit.legacyUserProfileCustomizations.stylesheets` and `svg.context-properties.content.enabled` via `programs.firefox.policies.Preferences` (`Status = "default"`) in `home.nix` writes them directly into the active Firefox wrapper's `distribution/policies.json`, while out-of-store `xdg.configFile` symlinks place the CSS files into the XDG profile `~/.config/mozilla/firefox/wkv3fy19.default/chrome/`.
+
+### Files Changed
+- **`config/firefox/userChrome.css`:** Material You (M3) styling for Firefox's tab strip (floating pill tabs), toolbar, pill URL bar, `menupopup` right-click menus (`#context-navigation` + filled primary hover pills), arrow panels, findbar, and sidebar bound to MatugenFox's live theme variables.
+- **`config/firefox/userContent.css`:** Material You (M3) styling for `about:newtab`, `about:home`, and `about:privatebrowsing` consuming `matugen-colors.css`.
+- **`config/matugen/templates/colors-gtk.css`:** Added `16px` rounded corners, `6px` padding, `12px` pill `menuitem`/`modelbutton` hover states, and subtle dividers for GTK3/GTK4 menus and popovers.
+- **`home.nix`:** Added `toolkit.legacyUserProfileCustomizations.stylesheets` and `svg.context-properties.content.enabled` to `programs.firefox.policies.Preferences`, and out-of-store symlinked `userChrome.css`, `userContent.css`, and `matugen-colors.css` into `~/.config/mozilla/firefox/wkv3fy19.default/chrome/`.
+
+---
+
+## Part 22: Declarative Steam Ricing with Millennium & Matugen (`Material-Theme`)
+
+### Design Philosophy & Decisions
+- **First-Party `pkgs.steamWithMillennium` Over External Flakes:** Locked `nixpkgs` already ships `pkgs.millennium` (`v3.6.3`) and `pkgs.steamWithMillennium`, which wraps Steam's FHS sandbox to symlink `libmillennium_bootstrap_x64.so` into `~/.local/share/Steam/steamrt64/libXtst.so.6` and expose `libmillennium_x64.so`. Setting `programs.steam.package = pkgs.steamWithMillennium;` in `units-nix/gaming.nix` avoids adding external flake inputs.
+- **Declarative `kuska1/Material-Theme` with Writable `matugen.css`:** `home.nix` builds `material-theme-steam` (`kuska1/Material-Theme` `v1.5.22`, pinned `rev = "0773d675851369f1bae2277749787079f2b9cea8"`), strips the bundled static `css/main/colors/matugen.css`, and installs it via `xdg.dataFile."Steam/millennium/themes/Material-Theme"` with `recursive = true`. This creates real directories under `~/.local/share/Steam/millennium/themes/Material-Theme/` (Millennium `>=3.0.0`'s theme path, replacing legacy `steamui/skins/`) with `/nix/store` symlinks for static assets while leaving `css/main/colors/matugen.css` as a normal writable file owned by `smalldog` (avoiding read-only `/nix/store` conflicts and any loopback-server symlink-escape issues).
+- **Zero-Restart Live `themeswitch` Hot-Reload:** `config/matugen/templates/steam-millennium.css` emits all Material 3 `--md-sys-color-*` tokens in `rgb(r, g, b)` format directly to `~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css`. When **Style → Color → Matugen** is selected in Steam's Millennium settings, `Material-Theme`'s `js/main/colors/matugen.js` polls `https://millennium.host/v1/themes/Material-Theme/css/main/colors/matugen.css` every 1.5s (`cache: 'no-store'`), updating Steam live with zero restart.
+- **Unmanaged Runtime Millennium Config:** `~/.config/millennium/config.json` is intentionally left writable by Millennium (not managed by Home Manager) so appearance toggles (`Dark`/`OLED`, fonts, bottom bar, privacy) and optional plugins (e.g. ProtonDB, SteamGridDB) can be changed directly in Steam without rebuilds.
+
+### Files Changed
+- **`units-nix/gaming.nix`:** Set `programs.steam.package = pkgs.steamWithMillennium;`.
+- **`home.nix`:** Added `material-theme-steam` derivation (`kuska1/Material-Theme` `v1.5.22`, stripping `css/main/colors/matugen.css`) and `xdg.dataFile."Steam/millennium/themes/Material-Theme"` (`recursive = true`).
+- **`config/matugen/templates/steam-millennium.css`:** Matugen 4.2.0 template emitting `--md-sys-color-*` `rgb(...)` tokens for `Material-Theme`.
+- **`config/matugen/config.toml`:** Added `[templates.steam_millennium]` outputting to `~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css`.
+- **`scripts/theme-switch.sh`:** Added `==> Updating Steam (Millennium)...` status step (no restart needed).
+
+---
+
+## Part 23: Unified 75% Frosted Glass Opacity (`st`, Rofi, Dunst)
+
+### Design Philosophy & Decisions
+- **Why 88% (`e0`) Felt Visually Invisible:** With `picom`'s `dual_kawase` at `blur-strength = 7`, an 88% opaque dark surface only lets 12% of an already heavily diffused backdrop through, making Rofi and Dunst appear nearly solid over dark apps or low-contrast wallpaper regions.
+- **Unified 75% (`0.75` / `bf`) Across `st`, Rofi & Dunst:** Lowering all three to **75% background opacity** makes the frosted glass immediately legible while keeping monospace terminal text, ANSI colors, and notification typography sharp even over bright wallpaper areas. Layered glass (Dunst over `st`) remains cleanly separated via Material 3 tonal elevation (`surface` on `st` < `surface_container` on Rofi < `surface_container_high` on Dunst + `1px` `outline_variant` border). `st` retains `Ctrl+Shift+O` / `Ctrl+Shift+P` (`changealpha` ±`0.05`) for per-window overrides.
+- **`Xvfb :99` Rofi Visual Quirk vs. Real Intel Xorg:** In headless `Xvfb :99`, Rofi's `transparency: "real"` selects a BGRX depth-32 visual (`0x21e`, `RGBA8880` with no alpha mask) that `picom` binds with `rgba 0` (rendering opaque + R/B-swapped in `Xvfb`), whereas real Intel Xorg on `DISPLAY=:0` exposes true `ARGB8888` depth-32 visuals (`0xff0000, 0xff00, 0xff`) so `dual_kawase` blur composites normally.
+
+### Files Changed
+- **`config/st/config.h`:** Changed `float alpha = 0.95;` → `float alpha = 0.75;`.
+- **`config/matugen/templates/rofi-colors.rasi`:** Changed `surface-container-glass` suffix from `e0` → `bf` (`75%`, inherited by main Rofi and all applets).
+- **`config/matugen/templates/dunstrc` & `config/dunst/dunstrc`:** Changed card `background` alpha suffixes from `e0` → `bf` (`[urgency_low]`, `[urgency_normal]`, `[urgency_critical]`, `[volume]`, `[brightness]`, `[opacity]`).
+
+---
+
+## Part 24: YouTube Music Desktop Integration (`wnpcli`, `WebNowPlaying`, Rofi Media Applet, Dunst & OXWM Bar)
+
+### Design Philosophy & Decisions
+- **Why `wnpcli` + Signed AMO `WebNowPlaying` + `Violentmonkey` (Instead of Pure `playerctl`):** Firefox's native MPRIS (`org.mpris.MediaPlayer2.firefox.instance_*`) has two hard limitations: (1) it does **not** implement `LoopStatus` or `Shuffle`, and (2) it exposes a single shared MPRIS player per browser process, so opening a `youtube.com` tab steals `playerctl` control from `music.youtube.com`. Release `pkgs.firefox` also rejects unsigned extensions even via `policies.json`. Installing signed AMO **WebNowPlaying** (`{64b2c525-24ed-4c05-aed1-95ff9e6cef70}`, v3.1.0) + **Violentmonkey** (`{aecec67f-0d10-4fa7-b7c7-609a2db280cf}`) declaratively in `home.nix` and pairing them with the lightweight C daemon **`wnpcli`** (`github:keifufu/WebNowPlaying-CLI`, `v3.0.0-alpha.6`, ~2.8 MB RAM on `127.0.0.1:5468`) exposes per-tab web players (`name = "YouTube Music"` vs `name = "YouTube"`) with full playback, repeat, and shuffle control.
+- **Userscript Shim (`scripts/ytm-wnp-fix.user.js`, v2.0) for 2026 YouTube Music + `wnpcli` Quirks:** `WebNowPlaying 3.1.0` and `wnpcli v3.0.0-alpha.6` each have specific breakages on 2026 YouTube Music that `ytm-wnp-fix.user.js` resolves cleanly on `https://music.youtube.com/*` without modifying the signed XPI:
+  1. **Restored `playerApi`:** 2026 YouTube Music removed `ytmusic-player-bar.playerApi` (the API now lives on `#movie_player`). Defining a `bar.playerApi` getter returning `#movie_player` (and `mp.isReady = () => true`) lets `WebNowPlaying` detect and activate on YouTube Music.
+  2. **Working Loop (`events.setRepeat`):** `wnpcli v3.0.0-alpha.6`'s `toggle-repeat` always sends `setRepeat(1)` (`NONE`) over WebSocket (and `set-repeat` is unparsed), causing `WebNowPlaying` to no-op when already `NONE`; additionally, `.repeat` wrappers require clicking the inner `<button>`. Patching `window._wnp.YouTubeMusic.events.setRepeat` directly to click `ytmusic-player-bar .repeat button` once per call cleanly cycles `NONE → ALL → ONE → NONE` in sync with `wnpcli`.
+  3. **Live Boolean Shuffle (`info.shuffle` + `events.setShuffle`):** `WebNowPlaying 3.1.0` hardcoded `info.shuffle: () => false`, whereas 2026 YouTube Music exposes a real toggleable `shuffle-on` attribute on `ytmusic-player-bar`. Patching `window._wnp.YouTubeMusic.info.shuffle` to read `bar.hasAttribute('shuffle-on')` and `events.setShuffle` to click `ytmusic-player-bar .shuffle button` only when target differs gives real `Shuffle (On)` / `Shuffle (Off)` state in both notifications and `rofi-music.sh`.
+- **Complete `youtube.com` Isolation Across Controls, Notifications, Bar & Applets:**
+  - `media-notify`, `rofi-music.sh`, `media-status.sh`, and `rofi-control-center.sh` all resolve the `wnpcli` player matching **`platform == "web"` AND `name == "YouTube Music"`** by numeric index (`0..7`, avoiding whitespace splitting on `"YouTube Music0"`) first — so `play-pause`, `next`, `prev`, `stop`, `loop`, `shuffle`, and `status` always target YouTube Music even when a `youtube.com` tab is actively playing or focused.
+  - When YouTube Music is not open, every script checks `playerctl`'s `playerName` and `xesam:url` and **ignores Firefox whenever `xesam:url != https://music.youtube.com/*`**, while still allowing native MPRIS players (e.g., `mpv`) to work as fallback.
+  - `music-notify-daemon` (`systemd.user.services.music-notify`) runs event-driven `playerctl --follow` (0% idle CPU), caches album art in `~/.cache/music-notify/cover.img`, skips non-`music.youtube.com` Firefox URLs, and sends stacked `[media]` M3 Dunst cards (`stack_tag = media`, `75%` `surface_container_high` frosted glass) on track change and play/pause.
+- **Cohesive `Super+Alt` Media Shortcuts + Hardware Keys:** Grouped all media bindings under `Super+Alt` (`Space` play/pause, `Left`/`Right` prev/next, `L` loop, `S` shuffle, `M` Rofi Media applet — plus `Super+M` and hardware `XF86Audio{Play,Pause,Next,Prev,Stop}`), all invoking `media-notify`.
+
+### Files Changed
+- **`flake.nix` & `flake.lock`:** Added `wnpcli` flake input (`github:keifufu/WebNowPlaying-CLI`, `nixpkgs.follows`).
+- **`home.nix`:** Imported `inputs.wnpcli.homeManagerModules.wnpcli`; enabled `pkgs.playerctl`, `services.playerctld`, and `programs.wnpcli` (+ `service.enable = true`); enabled Firefox `media.hardwaremediakeys.enabled` and force-installed signed AMO `WebNowPlaying` + `Violentmonkey` via `programs.firefox.policies.ExtensionSettings`.
+- **`scripts/notify.nix`:** Added `media-notify` (`play-pause|next|prev|stop|loop|shuffle|status`, YTM-first via `wnpcli` with non-YTM Firefox blocking) and event-driven `music-notify-daemon` + `systemd.user.services.music-notify` (with `pkgs.dunst` in `runtimeInputs`).
+- **`scripts/ytm-wnp-fix.user.js`:** Violentmonkey userscript (v2.0) restoring `ytmusic-player-bar.playerApi`, exposing live `shuffle-on` via `window._wnp.YouTubeMusic.info.shuffle`, and fixing `setRepeat`/`setShuffle` inner-button clicks.
+- **`scripts/rofi-applets/rofi-music.sh` & `scripts/rofi-applets/rofi-control-center.sh` & `config/rofi/applets/themes/popover-grid.rasi`:** Added single-click M3 Media applet (displaying live `Loop (Off/All/One)` and `Shuffle (On/Off)`, routing controls via `media-notify`), added `Media (Playing/Paused)` tile to Control Center, and bumped `popover-grid.rasi` `listview.lines` from `4` → `5`.
+- **`scripts/media-status.sh`, `config/oxwm/config.lua`, `config/oxwm/keybinds/keys.lua`:** Added compact clickable OXWM bar now-playing block (`interval = 2`, 28-char truncation, opens `rofi-music.sh` on click) and cohesive `Super+Alt+*` + `XF86Audio*` media keybinds.
+- **`config/matugen/templates/dunstrc` & `config/dunst/dunstrc`:** Added `[media]` rule (`stack_tag = media`, `75%` `surface_container_high` `#...bf`, `timeout = 4`).
+
+---
+
+## Part 25: Declarative `Strata` Local LLM Stack Sharing Koharu's `Qwen3.6-35B-A3B` GGUF (`200K` Context + CPU Vision + Open WebUI)
+
+### Design Philosophy & Decisions
+- **Why `Strata` + Existing Koharu `Qwen3.6-35B-A3B` GGUF (Instead of `Ollama` or Downloading a Second Model):**
+  - Koharu already caches `Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf` (21.8 GiB, hybrid Gated DeltaNet + 10 attention layers, native 262K context) and its matching `mmproj` (`899 MB`) under `~/.cache/koharu/store/huggingface/models/HauhauCS--Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive/snapshots/f12a584fecbeb5f20001130d8ecd66c9327ae685/`. Pointing **Strata** (`Niko1221/Strata`, `strata-engine 0.1.69` CUDA 13 + `strata-control 0.1.70`) directly at that GGUF avoids duplicating 22 GB (unlike `ollama`, which copies imported GGUFs into `/var/lib/ollama`) while letting Koharu continue using its own in-process `llama.cpp` untouched (or optionally point Koharu's OpenAI-Compatible provider to `http://127.0.0.1:8081/v1`).
+  - **Why `--kv fp4` Unlocks 200K Context on 8 GB VRAM + 32 GB RAM:** Strata's `q36_engine.cu` defaults to FP32 KV cache (~45 KiB/token → ~9.0 GiB at 200K, OOM on an 8 GB RTX 5060). Setting `--max-context 204800 --kv fp4` (rotated 4-bit `q4_0` KV cache, `0.56 KiB/token/layer` across the 10 attention layers) drops the 200K KV cache to **~1.12 GiB**, leaving room for dense weights (`1.67 GiB`), 14 hot experts/layer in VRAM (`1.11 GiB`), and ~`0.79 GiB` free VRAM headroom while pinning all `20.24 GiB` of experts in host RAM (zero NVMe paging) — measured at **`65.9–73.5 tok/s`** live on this laptop.
+- **Zero-VRAM Elastic CPU Vision:** Enabling `vision` in `strataConfig` (`strata-vision`, `gpu = false`, `elastic = true`, `max_tokens = 512`) reuses Koharu's existing `mmproj` file on the 18-thread Core Ultra 7 251HX. Because `elastic = true` only spawns `strata-vision` on the first image request and `gpu = false` keeps it off VRAM, text-only sessions pay zero extra RAM/VRAM overhead.
+- **Declarative NixOS Packaging & Open WebUI Wiring:**
+  - `strata-engine` is packaged with `autoPatchelfHook` + `addDriverRunpath` applied to **both** the binaries (`strata`, `strata-vision`, `strata-split-2-sm{120,86}`) **and** its bundled CUDA 13 shared libraries (`libcudart.so.13`, `libcublas.so.13`, `libcublasLt.so.13`) so `libcudart`'s `dlopen("libcuda.so.1")` resolves `/run/opengl-driver/lib` natively on NixOS.
+  - `strata-control` strips the upstream non-Nix Python bundle and runs via Nixpkgs `python312.withPackages` (`jinja2`, `numpy`, `pillow`, `psutil`, `pyyaml`, `regex`, `requests`, `tqdm`).
+  - `systemd.services.strata` runs on-demand (`wantedBy = []`, matching `ollama`/`open-webui` so CUDA never pins the dGPU at boot) as `smalldog:users` with `StateDirectory = "strata"`, auto-extracting `/var/lib/strata/tokenizer/vocab.json` on first start via `strata-extract-tokenizer --out /var/lib/strata`.
+  - `services.open-webui.environment` sets `ENABLE_PERSISTENT_CONFIG = "False"`, `ENABLE_OPENAI_API = "True"`, `OPENAI_API_BASE_URL = "http://127.0.0.1:8081/v1"`, and `OPENAI_API_KEY = "strata-local"` so Open WebUI (`http://localhost:8080`) always sees the single `qwen3.6-35b-a3b` model without manual Admin UI setup.
+  - `battery-mode` in `units-nix/power.nix` stops `strata.service` automatically on AC disconnect.
+
+### Files Changed
+- **`units-nix/ai.nix`:** Packaged `strata-engine` (`0.1.69`, CUDA 13) and `strata-control` (`0.1.70`); added on-demand `systemd.services.strata` (`127.0.0.1:8081`, 200K context, `--kv fp4`, elastic CPU vision sharing Koharu's GGUF/`mmproj`); wired `services.open-webui.environment` to Strata's OpenAI-compatible API.
+- **`units-nix/power.nix`:** Added `strata.service` to `battery-mode`'s `systemctl --no-block stop` list.
+
+---
+
+## Part 26: Antigravity CLI (`agy`) & `st` Terminal Desktop Notifications + Audible Chime
+
+### Design Philosophy & Decisions
+- **Why `st` OSC 9 / OSC 777 Support (Instead of `agy` Hooks):** `~/.gemini/antigravity-cli/settings.json` already enables `"notifications": true`, which makes `agy` emit standard **OSC 9** desktop notification sequences (`\a\x1b]9;<message>\a`) specifically when a turn finishes or when the UI awaits user permission/input. (`hooks.json`'s `PreToolUse` cannot distinguish auto-approved tools from permission prompts.) Because `st` (`st-flexipatch`) had no `case 9:` (or `case 777:`) handler in `strhandle()`, those sequences were silently dropped. Adding native OSC 9 and OSC 777 support directly to `config/st/st.c` (without finalizing `st-flexipatch`) fixes `agy` notifications accurately and works universally for any CLI tool emitting OSC 9/777.
+- **Safe Non-Blocking Dispatch & ConEmu Progress Filtering:**
+  - `tnotify()` in `config/st/st.c` uses `fork()` + `execvp("notify-send", ...)` with `--` before the summary/body (zero shell injection risk, non-blocking, and automatically reaped by `st`'s existing `waitpid(-1, ..., WNOHANG)` in `sigchld()`).
+  - `st.c` caches the active OSC 0/2 window title in `curtitle` (defaulting to `"Terminal"`) so OSC 9 cards display the app/window title as the bold header with the `utilities-terminal` icon (`-a st -i utilities-terminal`).
+  - `case 9:` explicitly ignores ConEmu OSC 9 subcommands (such as `agy`'s `9;4;...` progress bar updates) while rejoining any semicolons inside real notification text.
+- **Crisp Audible Chime Over Background Audio (`dunst-terminal-chime`):**
+  - Dunst's `[terminal]` rule (`appname = st`, `timeout = 6`) invokes `/run/current-system/sw/bin/dunst-terminal-chime` (`units-nix/desktop.nix`), which plays `sound-theme-freedesktop`'s `complete.oga` via `mpv --no-config --no-video --really-quiet --volume=160` in the background.
+  - Using `mpv` instead of `pw-play` is intentional: `pw-play` clamps `--volume` at `1.0`, making system sounds inaudible when YouTube/music is playing, whereas `mpv --volume=160` applies real >100% software gain while still respecting system mute/volume.
+
+### Files Changed
+- **`config/st/st.c`:** Added `curtitle` caching on OSC 0/2, `tnotify()` (`fork()` + `execvp("notify-send", ...)`), `case 9:` (OSC 9 notifications with ConEmu `9;1..9` subcommand filtering), and `case 777:` (`OSC 777;notify;title;body`).
+- **`units-nix/desktop.nix`:** Added `dunst-terminal-chime` (`pkgs.writeShellApplication` playing `complete.oga` via `mpv --volume=160`) to `environment.systemPackages`.
+- **`config/matugen/templates/dunstrc` & `config/dunst/dunstrc`:** Added `[terminal]` rule (`appname = st`, `timeout = 6`, `script = /run/current-system/sw/bin/dunst-terminal-chime`).
+
+---
+
+## Part 27: Obsidian `1.15.1` Electron 43 Pin (Stuck Indexing & Internal PDF Viewer Fix)
+
+### Design Philosophy & Decisions
+- **Why Pin `obsidian` to `electron_43` (Instead of Flatpak/AppImage or Patching `.asar`):**
+  - Nixpkgs's `obsidian` (`1.15.1`) strips upstream's bundled Electron (`43.8.9`) and wraps `app.asar` with Nixpkgs's generic default `pkgs.electron` (currently **`45.4.1`**).
+  - On Electron 45, `session.defaultSession.webRequest.onBeforeRequest` passes `details.frame === undefined` for requests originating from **Web Workers**. Obsidian `1.15.1`'s `app://*/*` filter (`main.js:76:1098`) unconditionally reads `details.frame.origin`, throwing `Uncaught Exception TypeError: Cannot read properties of undefined (reading 'origin')` before invoking its `callback({ cancel })`.
+  - That single uncaught exception leaves every `app://` worker request hanging forever—breaking both vault indexing (indexing worker) and Obsidian's built-in PDF.js viewer (PDF worker).
+  - Overriding `(obsidian.override { electron = electron_43; })` in `home.nix` keeps Obsidian 100% declarative in Nixpkgs on Electron `43.8.12` (matching upstream `43.8.9`), preserving all existing Matugen snippet theming, `oxwm` window rules, and `~/.config/obsidian/` state without introducing Flatpak or manual `.asar` patches.
+
+### Files Changed
+- **`home.nix`:** Replaced plain `obsidian` with `(obsidian.override { electron = electron_43; })` in `home.packages`.
+
+---
+
+## Part 28: System-Wide `nvim` Default Editor (`EDITOR` & `VISUAL`)
+
+### Design Philosophy & Decisions
+- **Why NixOS Defaulted to `nano` (Even With `nvim` Aliases & Yazi/MIME Overrides):**
+  - NixOS enables `programs.nano.enable` (`default = true`) and `programs.nano.defaultEditor` (`default = cfg.enable`), which exports `EDITOR="nano"` into `/etc/set-environment`, while `$VISUAL` was unset.
+  - Because `home.nix` only aliased `vi`/`vim` in Zsh, `config/yazi/yazi.toml` only overrode Yazi's `[opener].edit`, and `xdg-mime` only covered GUI `text/plain` (`nvim.desktop`), CLI tools that consult `$VISUAL`/`$EDITOR` (including `agy`, `git`, and `sudoedit`) still launched `nano`.
+- **Why Avoid NixOS `programs.neovim = { enable = true; defaultEditor = true; }`:**
+  - NixOS's `programs.neovim` module wraps `neovim` with `-u /nix/store/...-vimrc` and stops loading `~/.config/nvim/init.{vim,lua}` by default, which would break the Home Manager-symlinked Lua/Lazy config in `config/nvim/`.
+  - Instead, setting `programs.nano.defaultEditor = false;` + `environment.variables = { EDITOR = "nvim"; VISUAL = "nvim"; };` + adding `neovim` to `environment.systemPackages` in `configuration.nix` (and mirroring `EDITOR`/`VISUAL` in `home.nix`'s `home.sessionVariables`) updates both `/etc/set-environment` and `hm-session-vars.sh`, keeps `nano` installed as a fallback, and exposes the exact same `pkgs.neovim` derivation system-wide (`root`/`sudoedit`/TTYs) while preserving `~/.config/nvim/init.lua`.
+
+### Files Changed
+- **`configuration.nix`:** Set `programs.nano.defaultEditor = false;`, `environment.variables = { EDITOR = "nvim"; VISUAL = "nvim"; };`, and added `neovim` to `environment.systemPackages`.
+- **`home.nix`:** Added `EDITOR = "nvim";` and `VISUAL = "nvim";` to `home.sessionVariables`.
+
+---
+
+## Part 29: On-Demand `agy acp` WebSocket Bridge for Agmente iOS (`agy-acp.service`)
+
+### Design Philosophy & Decisions
+- **Why `@rebornix/stdio-to-ws` as a `systemd.user` Service (`home.nix`):**
+  - `agy acp` is a `stdio`-only JSON-RPC 2.0 server, whereas **Agmente on iOS** connects over WebSockets (`ws://` or `wss://`) using `@rebornix/stdio-to-ws`.
+  - Running `agy-acp.service` as an on-demand `systemd.user` service in `home.nix` (no `Install.WantedBy`, matching `antigravity-cli-daemon.service`) gives `agy acp` native access to `smalldog`'s `~/.gemini/antigravity-cli/` auth state and full user `$PATH`, requires **zero `sudo` rules** to toggle, and isolates bridged `agy acp` child processes inside the service's cgroup so stopping the service reaps remote sessions cleanly without touching local desktop `agy acp` sessions.
+  - Passing `--persist --grace-period 604800` (7 days) keeps active ACP sessions alive across iOS sleep/network drops.
+- **Tailscale-Only Exposure (`ws://`) Without Opening Public Firewall Ports:**
+  - `stdio-to-ws` listens on port `8765`, which is **not** added to `networking.firewall.allowedTCPPorts`. Because `tailscale0` is in `networking.firewall.trustedInterfaces` (`units-nix/networking.nix`), Agmente reaches `ws://<tailscale-ip>:8765` directly over Tailscale's WireGuard-encrypted tunnel while port `8765` stays completely blocked on public Wi-Fi (e.g., UBCO Secure).
+- **Unified Battery Shutdown & Toggle Surfaces:**
+  - `battery-mode.service` (`units-nix/power.nix`) stops `agy-acp.service` alongside `antigravity-cli-daemon.service` via `systemctl --machine=smalldog@.host --user --no-block stop`; `ac-mode.service` leaves it off until manually started.
+  - Toggled via `acp-start`/`acp-stop` and `remote-start`/`remote-stop` (`home.nix`), `rofi-power.sh`, and `rofi-wifi.sh`.
+
+### Files Changed
+- **`home.nix`:** Added on-demand `systemd.user.services.agy-acp` (`npx --yes @rebornix/stdio-to-ws@0.2.0 --persist --grace-period 604800 --port 8765 "<agy> acp"`), plus `acp-start`/`acp-stop` aliases and `agy-acp.service` in `remote-start`/`remote-stop`.
+- **`units-nix/power.nix`:** Added `agy-acp.service` to `battery-mode.service`'s user-unit stop list alongside `antigravity-cli-daemon.service`.
+- **`scripts/rofi-applets/rofi-power.sh` & `scripts/rofi-applets/rofi-wifi.sh`:** Added live `AGY ACP` `[ON]`/`[OFF]` badges (including `ACP:` in the Network header pill) and single-click `systemctl --user start|stop agy-acp.service` toggles.
+
+---
+
+## Part 30: Declarative Neovim Plugins (`pkgs.wrapNeovim`), HTML/Web Tooling & Jekyll Live-Reload Commands
+
+### Design Philosophy & Decisions
+- **Declarative Plugins + Live-Editable Lua (`pkgs.wrapNeovim` + `mkOutOfStoreSymlink`):**
+  - Replaced the unpinned imperative Git-cloning manager (`config/nvim/lua/manage.lua` + `lua/plugin-list.lua` cloning into `~/.local/share/nvim/plugins/`) with `pkgs.wrapNeovim pkgs.neovim-unwrapped` in `modules/neovim.nix`, removing the duplicate unwrapped `neovim` from `configuration.nix`.
+  - Unlike NixOS `programs.neovim` (with `customRC`/`initLua`) or `nixvim`, `pkgs.wrapNeovim` without `customRC` only injects `/nix/store` plugins into Neovim's `packpath` (`pack/myNeovimPackages/start/*`) while leaving `~/.config/nvim` untouched (`mkOutOfStoreSymlink` in `home.nix`). Lua edits still apply immediately without `nrs`, while plugin additions/removals/rollbacks are 100% declarative and atomic via `flake.lock` + NixOS generations with zero orphan directories.
+  - All Nixpkgs-packaged plugins come directly from `pkgs.vimPlugins`; only the 2 non-Nixpkgs plugins (`Senal-D-A-Gunaratna/matugen.nvim`, `captbaritone/better-indent-support-for-php-with-html`) are pinned via `pkgs.vimUtils.buildVimPlugin` + `pkgs.fetchFromGitHub`.
+- **Jekyll Live-Reload Commands Over Static Preview Plugins (`config/nvim/plugin/jekyll.lua`):**
+  - `~/liljacuuzi.github.io/` is a Jekyll + Minimal Mistakes (`mmistakes/minimal-mistakes@4.28.1`) site using YAML front matter and Liquid tags (`{% include ... %}`), which static Neovim previewers like `live-preview.nvim` cannot render.
+  - Adding `pkgs.ruby` (matching `vendor/bundle/ruby/3.4.0`) to `modules/neovim.nix` and native user commands (`:JekyllPreview [port]`, `:JekyllStop`, `:JekyllStatus`, `:JekyllLogs`) in `config/nvim/plugin/jekyll.lua` runs `bundle exec jekyll serve --livereload` in a background Neovim job, opens Firefox when ready, auto-reloads on `:w`, and cleans up on `VimLeavePre`.
+- **Zero-Overlap HTML/Web Tooling:**
+  - `vscode-langservers-extracted` (`html`, `cssls`, `jsonls`) + `emmet-language-server` (chosen over `emmet-vim` to integrate directly with `nvim-cmp` via native `vim.lsp.config`).
+  - `nvim-ts-autotag` + Nixpkgs Tree-sitter grammars (`html`, `css`, `markdown`) for HTML tag auto-close/rename, paired with `nvim-autopairs` (chosen over `mini.pairs` for official `nvim-cmp` `confirm_done` integration) for quotes/brackets.
+  - `conform.nvim` + `prettierd` (chosen over plain `prettier` for daemonized speed) owns formatting on save and `<F3>` for web/markdown/yaml filetypes; those filetypes are excluded from `plugin/lsp.lua`'s `BufWritePre` hook (and `html` sets `provideFormatter = false`) to prevent double-formatting.
+
+### Files Changed
+- **`modules/neovim.nix`:** Replaced plain `neovim` with `pkgs.wrapNeovim pkgs.neovim-unwrapped` (19 plugins + `html`/`css`/`markdown` Tree-sitter grammars, including `buildVimPlugin` pins for `matugen-nvim` and `better-indent-support-for-php-with-html`), and added `vscode-langservers-extracted`, `emmet-language-server`, `prettierd`, and `ruby`.
+- **`configuration.nix`:** Removed duplicate unwrapped `neovim` from `environment.systemPackages` (keeping `vim` as root fallback and `EDITOR`/`VISUAL = "nvim"`).
+- **`config/nvim/init.lua`:** Removed `require("manage").setup()`. Deleted `config/nvim/lua/manage.lua`, `config/nvim/lua/plugin-list.lua`, and `~/.local/share/nvim/plugins/`.
+- **`config/nvim/plugin/lsp.lua`:** Added `html` and `emmet_language_server` configs and excluded web/markdown/yaml filetypes from `BufWritePre` LSP auto-formatting.
+- **`config/nvim/after/plugin/web.lua`:** Configured `nvim-ts-autotag`, `nvim-autopairs` (wired into `nvim-cmp`), and `conform.nvim` (`prettierd` + `<F3>` fallback).
+- **`config/nvim/plugin/jekyll.lua`:** Added `:JekyllPreview`, `:JekyllStop`, `:JekyllStatus`, and `:JekyllLogs` commands.
+
+---
+
 ## Quick Reference & Token-Saving Gotchas for Future Sessions
 
 - **Do Not Re-Investigate Known OXWM Limits:** OXWM (`src/bar/bar.zig`, `src/bar/blocks/blocks.zig`) cannot natively center a bar block, treats `interval = 0` as disabled, has no `SIGRTMIN+N`/IPC block refresh, and has `interval = 1` as its fastest polling rate.
-- **Never Finalize `st-flexipatch`:** Keep `config/st/` as `st-flexipatch` (do not run `flexipatch-finalizer`). Use `nix develop .#suckless` for manual builds; `st` has `ALPHA_PATCH=1` (`alpha = 0.90`), `XRESOURCES_RELOAD_PATCH=1`, and `SIXEL_PATCH=1` (`imlib2`).
+- **Never Finalize `st-flexipatch`:** Keep `config/st/` as `st-flexipatch` (do not run `flexipatch-finalizer`). Use `nix develop .#suckless` for manual builds; `st` has `ALPHA_PATCH=1` (`alpha = 0.75`), `XRESOURCES_RELOAD_PATCH=1`, `SIXEL_PATCH=1` (`imlib2`), and `WM_CLASS = "st", "St"`.
 - **Changing the Matugen Scheme:** Edit `MATUGEN_SCHEME="scheme-fidelity"` at line 12 of `scripts/theme-switch.sh` (or test ad hoc with `themeswitch -t <scheme> <wall>`).
 - **NixOS Wrapper Process Names:** Always check both unwrapped and wrapped `comm` names in `pgrep -x`/`pkill -x` (`.dunst-wrapped`, `.pcmanfm-qt-wra`, `.btop-wrapped`, `.nvim-wrapped`).
 - **Yazi Config & Live Reload Rules:**
   - Keep `~/.config/yazi/` as a **real directory** containing individual file symlinks (`keymap.toml`, `yazi.toml`, `theme.toml`); never symlink `~/.config/yazi` itself to `config/yazi/` or Home Manager will create circular symlinks (`os error 40`).
-  - Interactive Yazi runs through `scripts/yazi-matugen.sh` (`Super+E` and `yazi` bash alias) so `theme-switch.sh` can `SIGUSR1`-reload it in place without losing cwd.
+  - Interactive Yazi runs through `scripts/yazi-matugen.sh` (`Super+E` and `yazi` Zsh alias) so `theme-switch.sh` can `SIGUSR1`-reload it in place without losing cwd.
 - **Dunst Summary Formatting:** Dunst escapes Pango markup inside `%s`; use `category` matching + custom `format` rules (as in `[volume_muted]`) instead of embedding markup in summaries.
-- **Idle Lock (`xidlehook`):** Keep `xidlehook` invoked directly in `config/oxwm/modules/screen-lock.lua` (never wrap in `sh -c "pkill ..."`). Idle chain: 4m30s `oxwm-lock-warn` → 5m `oxwm-lock` (`qylock`) → 60s `xscreensaver` via `oxwm-wait-input` (never use `xsecurelock`'s `until_nonidle`, which defaults to 7s).
+- **Idle Lock (`xidlehook` & `xss-lock`):** Keep `xidlehook` invoked directly in `config/oxwm/modules/screen-lock.lua` (never wrap in `sh -c "pkill ..."`). Idle chain: 4m30s `oxwm-lock-warn --auto` → 5m `oxwm-lock --auto` (`qylock`) → 60s `xscreensaver` via `oxwm-wait-input` (never use `xsecurelock`'s `until_nonidle`, which defaults to 7s). Both `xidlehook` and `programs.xss-lock` pass `--auto` so automatic locking is skipped whenever `rustdesk.service` or `rustdesk`/`.rustdesk-wrapp` is running; `Super+Shift+L` calls plain `oxwm-lock` without `--auto` so manual locking always works.
 - **App Theme Output Paths:**
   - MatugenFox CSS: `~/.config/matugen/generated/firefox_websites.css` (polled every 2s) + site templates in `~/.config/dusky_sites/`.
   - Obsidian CSS snippet: `/home/smalldog/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css` (enable `matugen-colors` in Obsidian Appearance → CSS snippets).
@@ -330,7 +842,26 @@ This file exists to **minimize token usage in future LLM sessions** by providing
   - Qt / PCManFM-Qt: `~/.config/qt{5,6}ct/colors/matugen.conf` + `~/.cache/matugen/pcmanfm-qt.qss` (injected by the `pcmanfm-qt` `symlinkJoin` wrapper in `home.nix`).
   - GTK 3/4 live reload: `matugen-a` ↔ `matugen-b` toggled in `~/.config/xsettingsd/xsettingsd.conf` (`SIGHUP` to `xsettingsd`).
   - Lockscreen colors & wallpaper: `~/.cache/matugen/qylock-colors.json` (generated by `matugen` from `config/matugen/templates/qylock-colors.json`).
-- **Testing UI/Lockscreen Changes Safely:** Run `Xvfb :99 -screen 0 1280x800x24 +extension GLX -nolisten tcp` with `LIBGL_ALWAYS_SOFTWARE=1` (so `Qt5Compat.GraphicalEffects` `ColorOverlay` renders accurately) and `maim` / `xdotool` on `DISPLAY=:99`. Never lock or screenshot `DISPLAY=:0` while the user is active.
+  - Steam (Millennium `Material-Theme`): `~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css` (polled every 1.5s by `js/main/colors/matugen.js` for zero-restart live reload).
+- **Testing UI/Lockscreen Changes Safely:** Run `Xvfb :99 -screen 0 1280x800x24 +extension GLX -nolisten tcp` with `LIBGL_ALWAYS_SOFTWARE=1` (so `Qt5Compat.GraphicalEffects` `ColorOverlay` renders accurately) and `maim` / `xdotool` on `DISPLAY=:99`. Never lock or screenshot `DISPLAY=:0` while the user is active. When testing `dunst` in `Xvfb`, wrap it in `dbus-run-session` so it gets an isolated D-Bus session and never collides with `:0`'s live notification daemon.
+- **Picom v13 GLX, Rofi & Dunst X11 Styling Gotchas:** `picom` v13 uses a native `pkgs.writeText "picom.conf"` in `units-nix/desktop.nix` (do **not** put `rules` in `services.picom.settings`—NixOS serializes lists as `[...]` arrays which v13 rejects). Blur is opt-in only for `St`/`st-256color` (`0px`), `Rofi` (`28px`), and `Dunst` (`20px`) with `corner-radius` matching each app's M3 radius to prevent square blur bleed, and `picom` is pinned to Intel Mesa GLX in offload mode via `lib.mkIf config.hardware.nvidia.prime.offload.enable`. Keep `transparency: "real"` in `config/rofi/matugen.rasi` (note: in headless `Xvfb :99`, Rofi selects a BGRX depth-32 visual `0x21e` with `RGBA8880`/no alpha so it appears opaque and R/B-swapped in `Xvfb` screenshots, while real Intel Xorg on `:0` exposes true `ARGB8888` depth-32 visuals and blurs normally), and keep `min_icon_size = 32` + `transparency = 0` (per-color `#RRGGBBbf` backgrounds) in `dunstrc`.
 - **Testing `themeswitch` Headlessly:** Prefix with `DISPLAY=` (`DISPLAY= ~/nixos-dotfiles/scripts/theme-switch.sh <wall>`) to regenerate `~/.cache/matugen/*` without touching `feh`, `xrdb`, `dunst`, or `oxwm` on `:0`.
-- **Keyboard RGB Hardware & CLI:** `048d:c615` (`ITE Device(8258)`, 1-zone Lenovo Spectrum via `openrgbPatched` / `openrgb.service`). Control manually with `openrgb` or `oxwm-rgb-sync {sync|off|brightness [0-100]}`.
-- **`btop` Dual-GPU Setup:** Installed in `configuration.nix` (not `home.nix`) as `pkgs.btop-cuda` (for `/run/opengl-driver/lib` ELF `DT_RUNPATH` → NVIDIA NVML) + `security.wrappers.btop` (`cap_perfmon+ep`, `root:wheel` → Intel `i915` + `power` PMU). Never switch the wrapper to `setuid` (breaks unprivileged `pkill -USR2 -x btop` in `theme-switch.sh`), and keep `btop = "btop"` in `home.nix`'s `configs` symlink map.
+- **Keyboard RGB Hardware & CLI:** `048d:c615` (`ITE Device(8258)`, 1-zone Lenovo Spectrum via `openrgbPatched` / `openrgb.service` in `units-nix/hardware.nix`). Control manually with `openrgb` or `oxwm-rgb-sync {sync|off|brightness [0-100]}`.
+- **`btop` Dual-GPU Setup:** Installed in `units-nix/hardware.nix` (not `home.nix`) as `pkgs.btop-cuda` (for `/run/opengl-driver/lib` ELF `DT_RUNPATH` → NVIDIA NVML) + `security.wrappers.btop` (`cap_perfmon+ep`, `root:wheel` → Intel `i915` + `power` PMU). Never switch the wrapper to `setuid` (breaks unprivileged `pkill -USR2 -x btop` in `theme-switch.sh`), and keep `btop = "btop"` in `home.nix`'s `configs` symlink map.
+- **Zsh Login Shell & Home Manager Conventions:** `smalldog` uses `pkgs.zsh` (`programs.zsh.enable = true` in `configuration.nix` + `home.nix`; `programs.bash` is intentionally absent). Use `programs.zsh.initContent` (not deprecated `initExtra`), register prompt hooks via `add-zsh-hook` (never overwrite global `preexec`/`precmd`), quote flake refs containing `#` in aliases, and keep prompt/plugin colors on ANSI slots so `themeswitch` live-reloads open terminals. Note: `nix develop .#suckless` still spawns Bash unless invoked with `-c zsh`.
+- **Koharu (`modules/koharu.nix`):** Pinned AppImage (`koharu-rs/koharu`, tags have no `v` prefix) wrapped via `pkgs.appimageTools.wrapType2` (CEF + GTK4 `extraPkgs`). Requires NVIDIA R610+ (`hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.latest;` in `units-nix/graphics.nix`) for CUDA `13.3` (`13030`) acceleration (known upstream note: `615.78.08` open module on Linux `7.3.5` currently reports `Runtime D3 status: Not supported`, keeping `0000:01:00.0` `active` until a driver/kernel update fixes it—left as-is intentionally); run `nvidia-offload koharu` to also offload UI rendering to the RTX 5060; upgrade by bumping `version` + `hash` in `modules/koharu.nix`; remove cleanly by deleting `modules/koharu.nix` + its 1-line import in `home.nix` and running `nrs`.
+- **Antigravity Remote-Control Daemon (`antigravity-cli-daemon.service`):** Managed declaratively in `home.nix` (`systemd.user.services.antigravity-cli-daemon` with `ConditionACPower = true`) and toggled by `battery-mode` / `ac-mode` in `units-nix/power.nix` via `systemctl --machine=smalldog@.host --user --no-block stop|start`. Do **not** run imperative `agy remote-control start` (writes a hardcoded `/nix/store` unit that conflicts with Home Manager and breaks on GC) or `agy remote-control stop` (unregisters the machine's Remote Control instance name); use `agy remote-control status` or `systemctl --user` to inspect/control it.
+- **OXWM Weather Block (`scripts/weather-status.sh`):** Open-Meteo's ECCC `models=gem_seamless` returns `uv_index: null` (and `current=` only evaluates the first listed model), so `weather-status.sh` fetches `temperature_2m`, `apparent_temperature`, and `sunrise`/`sunset` from `gem_seamless` and `uv_index` from default `best_match`. Both `location.json` (`ipinfo.io/json`, `ipinfo.io/loc` fallback) and `status.txt` are cached on disk in `~/.cache/oxwm-weather/` for 15 minutes (`900s`) so reboots/`Super+Shift+R` reloads make zero extra API calls; `config/oxwm/config.lua` uses `os.getenv("HOME")` in `command`/`click` and `--open` calls `oxwm-focus-firefox` after opening AccuWeather.
+- **Tailscale (`tailscaled.service` & `tailscaled-set.service`):** Both units set `ConditionACPower = true` in `units-nix/networking.nix` and are stopped/started by `battery-mode` / `ac-mode` (`units-nix/power.nix`). Do **not** run `tailscale down` in power scripts (sets `WantRunning=false` and prevents automatic reconnect on AC); stopping `tailscaled.service` cleanly tears down `tailscale0` and restores DNS via `ExecStopPost=tailscaled --cleanup` while preserving `WantRunning=true`. `smalldog` is configured as operator (`--operator=smalldog`), so `tailscale up`/`status`/`set` run without `sudo`.
+- **RustDesk Unattended Access (`rustdesk.service`):** Nixpkgs has no `services.rustdesk` client module; `pkgs.rustdesk-flutter` + custom `systemd.services.rustdesk` (`rustdesk --service` as `root`, `ConditionACPower = true`) live in `units-nix/networking.nix` and are stopped/started by `battery-mode`/`ac-mode` (`units-nix/power.nix`). Keep `"/run/wrappers"` and `"/run/current-system/sw"` in the service `path` so `rustdesk --service` can invoke `sudo` to launch `rustdesk --server` as `smalldog`. Keep `xhost +SI:localuser:smalldog` in `displayManager.sessionCommands` (`units-nix/desktop.nix`, because SDDM uses randomized `/tmp/xauth_*` cookies while `~/.Xauthority` is empty, so `rustdesk --server` fails with X11 auth errors without it), and keep Direct IP Access (`direct-server = 'Y'`, TCP `21118`) enabled in `~/.config/rustdesk/RustDesk2.toml` so Tailscale peers (`tailscale0`, trusted in firewall) can connect directly on restrictive campus Wi-Fi like UBCO Secure.
+- **Modularized NixOS Config (`units-nix/`) & Passwordless `nrs`:** Edit feature configs in `units-nix/{ai,boot,desktop,gaming,graphics,hardware,networking,power,session}.nix` (imported via `units-nix/default.nix`) rather than dumping into `configuration.nix`. Remember that relative paths inside `units-nix/*.nix` need `../config/...` (not `./config/...`), and **any new file in the repo must be staged (`git add <file>`) before `nrs` or `nix eval` can see it**. Rebuild passwordlessly from non-interactive Bash/AI tool shells via `zsh -ic nrs` (or `sudo /run/current-system/sw/bin/nixos-rebuild switch --flake "$HOME/nixos-dotfiles#nixos-laptop"`), backed by the `NOPASSWD` sudo rule in `configuration.nix`.
+- **Material You Rofi Applets (`config/rofi/applets/` & `scripts/rofi-applets/`):** Keep `border-radius: 28px` on all applet `.rasi` windows so `picom` v13's `class_g = 'Rofi'` blur mask aligns cleanly; use `wpctl` (not `pactl`, which is uninstalled) for PipeWire sink control; use `nmcli connection show --active` (never unscoped `nmcli dev wifi`) for instant active-SSID lookups; pass `printf '' |` + a brief `sleep` + `-me-accept-entry "" -me-select-entry ""` on any Rofi text/password sub-prompt so `popover-list.rasi`'s single-click `MousePrimary` setting doesn't auto-submit empty input; and manage `greenclip` via `systemd.user.services.greenclip` in `home.nix` (Home Manager has no `services.greenclip` option).
+- **Firefox Material You `userChrome.css` & Preferences Ownership:** Home Manager (`home.nix`) owns the active `firefox` binary (`/etc/profiles/per-user/smalldog/bin/firefox`), so Firefox prefs must be set in `home.nix` under `programs.firefox.policies.Preferences` (not NixOS's `units-nix/desktop.nix`, which does not wrap the Home Manager Firefox package). Keep `config/firefox/userChrome.css` bound to MatugenFox's live `browser.theme` CSS variables (`--lwt-accent-color`, `--toolbar-bgcolor`, `--toolbar-field-focus-border-color`, etc.) rather than static `@import`s so `themeswitch` updates Firefox chrome and right-click menus live without restarting Firefox. Profile CSS symlinks target the XDG profile `~/.config/mozilla/firefox/wkv3fy19.default/chrome/`.
+- **Steam Millennium (`v3.6.3`) & `Material-Theme`:** Enabled via `programs.steam.package = pkgs.steamWithMillennium;` in `units-nix/gaming.nix` (no extra flake needed). Millennium `>=3.0.0` loads themes from `~/.local/share/Steam/millennium/themes/` (not legacy `steamui/skins/`). Keep `rm -f $out/css/main/colors/matugen.css` in `home.nix`'s `material-theme-steam` derivation + `recursive = true` on `xdg.dataFile` so Matugen can write `matugen.css` as a normal file without hitting read-only `/nix/store` symlinks, and leave `~/.config/millennium/config.json` unmanaged so Steam UI theme/plugin toggles persist.
+- **YouTube Music (`wnpcli` + `WebNowPlaying` + `ytm-wnp-fix.user.js`):** Always query `wnpcli` players by numeric index (`for idx in 0..7`) matching `platform == "web"` and `name == "YouTube Music"`—never parse `wnpcli -l` with `read -r pid _` (spaces in `"YouTube Music0"` split the ID), and never call plain `wnpcli` without `-p "$idx"` (defaults to `active`, which hits `playerctld1` MPRIS instead of the browser). `wnpcli metadata repeat` returns lowercase (`none`/`all`/`one`), `wnpcli v3.0.0-alpha.6` `toggle-repeat` always sends `setRepeat(1)` (worked around in `scripts/ytm-wnp-fix.user.js` v2.0 by patching `window._wnp.YouTubeMusic.events.setRepeat` directly), and `ytmusic-player-bar` exposes real toggleable shuffle via its `shuffle-on` attribute (`info.shuffle` patched in `ytm-wnp-fix.user.js`). When testing `rofi-music.sh` in `Xvfb :99`, preserve the real `XDG_RUNTIME_DIR=/run/user/1000` so `wnpcli` can reach `wnpcli.sock`. Note that Firefox launched with `--marionette` sets `navigator.webdriver = true`, which can trigger YouTube `ump.spsrejectfailure` playback drops after ~15–30s—always close temporary Marionette sessions after debugging.
+- **Strata Local LLM (`strata.service` in `units-nix/ai.nix`):** On-demand service (`sudo systemctl start strata open-webui`, stop with `sudo systemctl stop strata open-webui`; auto-stopped on battery in `units-nix/power.nix`). Reuses Koharu's `Qwen3.6-35B-A3B` GGUF + `mmproj` in place (`0 GB` extra). Four NixOS/Strata gotchas to preserve: (1) run `addDriverRunpath` on `libcudart.so.13`/`libcublas*.so.13` as well as the executables (plus `LD_LIBRARY_PATH=/run/opengl-driver/lib`), otherwise `cudaMalloc` fails with `CUDA driver version is insufficient`; (2) `strata-extract-tokenizer --out /var/lib/strata` automatically creates the `tokenizer/` subdirectory (`/var/lib/strata/tokenizer/vocab.json`); (3) keep `ENABLE_PERSISTENT_CONFIG = "False"` in `services.open-webui.environment` so NixOS `OPENAI_API_BASE_URL` overrides existing SQLite state; (4) stop `strata` before running Koharu's built-in local LLM or heavy GPU inpainting/diffusion (20.24 GiB host RAM + ~7.2 GiB VRAM in use while loaded).
+- **Terminal (`st`) & `agy` CLI Notifications:** `agy` CLI (`"notifications": true` in `~/.gemini/antigravity-cli/settings.json`) emits OSC 9 (`\a\x1b]9;<msg>\a`) plus ConEmu `9;4;...` progress sequences. `config/st/st.c` handles OSC 9 (ignoring `9;1..9` subcommands) and OSC 777 via `notify-send -a st`, matched by Dunst's `[terminal]` rule (`timeout = 6`, `script = /run/current-system/sw/bin/dunst-terminal-chime` playing `complete.oga` via `mpv --volume=160` since `pw-play` clamps at `1.0`). Remember that rebuilding `st` via `nrs` only applies to **newly spawned `st` windows**—already-open terminals keep running their old binary until reopened.
+- **Obsidian (`1.15.1`) Electron Pin (`home.nix`):** Keep `(obsidian.override { electron = electron_43; })` in `home.nix` until upstream Obsidian or Nixpkgs fixes `main.js`'s `app://*/*` `onBeforeRequest` handler (`details.frame.origin` throws `TypeError` for Web Worker requests on Nixpkgs's default `electron_45`, hanging both vault indexing and internal PDF.js rendering). Upstream Obsidian `1.15.1` targets Electron `43.8.9`.
+- **Default Editor (`EDITOR`/`VISUAL = "nvim"` without `programs.neovim`):** Never enable NixOS's system-level `programs.neovim.enable = true` (it wraps `nvim` with `-u /nix/store/...-vimrc` and ignores `~/.config/nvim/init.lua`). System-wide `EDITOR` and `VISUAL` are set to `"nvim"` via `programs.nano.defaultEditor = false;` + `environment.variables` in `configuration.nix` (mirrored in `home.nix`'s `home.sessionVariables`), while the wrapped `nvim` binary itself is provided declaratively by `modules/neovim.nix` (`pkgs.wrapNeovim`). Note that existing `oxwm`/`st` sessions spawned before `nrs` keep their inherited environment until a new login session or `export EDITOR=nvim VISUAL=nvim`.
+- **On-Demand `agy acp` WebSocket Bridge (`agy-acp.service` for Agmente iOS):** Managed declaratively in `home.nix` (`systemd.user.services.agy-acp`, no `Install.WantedBy`) running `@rebornix/stdio-to-ws@0.2.0 --persist --grace-period 604800 --port 8765 "<agy> acp"`. Port `8765` is intentionally left closed in `allowedTCPPorts` so it is reachable only over trusted `tailscale0` (`ws://<tailscale-ip>:8765`, e.g. `100.70.92.34:8765`) and blocked on public Wi-Fi. Stopped automatically on AC unplug by `battery-mode.service` (`units-nix/power.nix`), and toggled without `sudo` via `acp-start`/`acp-stop`, `remote-start`/`remote-stop`, `rofi-power.sh`, and `rofi-wifi.sh`.
+- **Declarative Neovim (`modules/neovim.nix`) & Jekyll Preview:** All Neovim plugins live in `modules/neovim.nix` via `pkgs.wrapNeovim pkgs.neovim-unwrapped` (use kebab-case `neovim-unwrapped`, not `neovimUnwrapped`; plugins load into `pack/myNeovimPackages/start/*`), while `config/nvim/` stays live-editable via `mkOutOfStoreSymlink` (no `nrs` needed for Lua edits; `nrs` only needed when adding/removing plugins or LSP binaries). Keep web/markdown/yaml filetypes in `config/nvim/plugin/lsp.lua`'s `excluded_filetypes` so `conform.nvim` (`prettierd`) doesn't double-format with LSP `BufWritePre`. For `~/liljacuuzi.github.io/`, use `:JekyllPreview` / `:JekyllStop` / `:JekyllStatus` / `:JekyllLogs` (`config/nvim/plugin/jekyll.lua`, backed by `pkgs.ruby` + `bundle exec jekyll serve --livereload`).

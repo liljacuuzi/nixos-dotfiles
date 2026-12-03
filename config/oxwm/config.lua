@@ -23,20 +23,19 @@ if not ok then
 end
 -- local tags = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }
 local tags = { "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]", "[9]" } -- Example of nerd font icon tags
-local bar_font = "JetBrainsMono Nerd Font Propo:style=Bold:size=12"
+local bar_font = "JetBrainsMono Nerd Font Propo:style=Bold:size=11"
 -- Unified block color matching matugen Material You palette with distinct divider color
 local block_color = colors.block_fg or colors.blue or colors.light_blue
 local divider_color = colors.sep or colors.grey
 
 local blocks = {
     oxwm.bar.block.shell({
-        -- Icon legend: 󰥅 = Conservation Active, 󰅖 = Off
         format = "{}",
-        command =
-        "sudo legion_cli --donotexpecthwmon batteryconservation-status | grep -q 'True' && echo '󰥅 On' || echo '󰅖 Off'",
-        interval = 30,
+        command = os.getenv("HOME") .. "/nixos-dotfiles/scripts/media-status.sh",
+        interval = 2,
         color = block_color,
         underline = true,
+        click = os.getenv("HOME") .. "/nixos-dotfiles/scripts/rofi-applets/rofi-music.sh",
     }),
     oxwm.bar.block.static({
         text = "│",
@@ -47,26 +46,14 @@ local blocks = {
     oxwm.bar.block.battery({
         battery_name = "BAT1",
         format = "Bat: {}%",
-        charging = "⚡ Bat: {}%",
-        discharging = "- Bat: {}%",
-        full = "✓ Bat: {}%",
+        charging = "⚡󰥅 {}%",
+        discharging = "-󰥅 : {}%",
+        full = "✓ 󰥅 {}%",
         interval = 10,
         signal = 1,
         color = block_color,
         underline = true,
-    }),
-    oxwm.bar.block.static({
-        text = "│",
-        interval = 999999999,
-        color = divider_color,
-        underline = false,
-    }),
-    oxwm.bar.block.shell({
-        format = "{}",
-        command = "~/nixos-dotfiles/scripts/volume-status.sh",
-        interval = 1,
-        color = block_color,
-        underline = true,
+        click = "~/nixos-dotfiles/scripts/rofi-applets/rofi-power.sh",
     }),
     oxwm.bar.block.static({
         text = "│",
@@ -75,7 +62,7 @@ local blocks = {
         underline = false,
     }),
     oxwm.bar.block.ram({
-        format = "󰍛 Ram: {used}/{total} GB",
+        format = "󰍛: {used} Gb",
         interval = 5,
         color = block_color,
         underline = true,
@@ -89,10 +76,37 @@ local blocks = {
     }),
     oxwm.bar.block.datetime({
         format = "󰸘 {}",
-        date_format = "%a, %b %d - %H:%M:%S %Z",
+        date_format = "%a, %b %d, %H:%M:%S",
         interval = 1,
         color = block_color,
         underline = true,
+    }),
+    oxwm.bar.block.static({
+        text = "│",
+        interval = 999999999,
+        color = divider_color,
+        underline = false,
+    }),
+    oxwm.bar.block.shell({
+        format = "{}",
+        command = "~/nixos-dotfiles/scripts/weather-status.sh",
+        interval = 60,
+        color = block_color,
+        underline = true,
+        click = "~/nixos-dotfiles/scripts/weather-status.sh --open",
+    }),
+    oxwm.bar.block.static({
+        text = "│",
+        interval = 999999999,
+        color = divider_color,
+        underline = false,
+    }),
+    oxwm.bar.block.static({
+        text = "󰒓",
+        interval = 999999999,
+        color = block_color,
+        underline = true,
+        click = "~/nixos-dotfiles/scripts/rofi-applets/rofi-control-center.sh",
     }),
 };
 -------------------------------------------------------------------------------
@@ -116,11 +130,11 @@ oxwm.border.set_width(2)
 oxwm.border.set_focused_color(colors.green)
 oxwm.border.set_unfocused_color(colors.grey)
 -- Smart Enabled = No border if 1 window
-oxwm.gaps.set_smart(true)
+oxwm.gaps.set_smart(false)
 -- Inner gaps (horizontal, vertical) in pixels
-oxwm.gaps.set_inner(6, 6)
+oxwm.gaps.set_inner(5, 5)
 -- Outer gaps (horizontal, vertical) in pixels
-oxwm.gaps.set_outer(6, 6)
+oxwm.gaps.set_outer(5, 5)
 -------------------------------------------------------------------------------
 -- Window Rules
 -------------------------------------------------------------------------------
@@ -151,8 +165,11 @@ oxwm.rule.add({ instance = "sober", tag = 4 })
 oxwm.rule.add({ instance = "slack", tag = 3 })
 oxwm.rule.add({ instance = "mpv", tag = 5 })
 oxwm.rule.add({ instance = "discord", tag = 6 })
--- making sure that the file copy window doesnt tile
+-- making sure that the file copy window doesnt tile, and the folder that pops up when uploading something toa website
 oxwm.rule.add({ instance = "ripdrag", floating = true })
+oxwm.rule.add({ instance = "pcmanfm-qt", floating = true })
+oxwm.rule.add({ class = "feh-preview", floating = true })
+oxwm.rule.add({ instance = "feh-preview", floating = true })
 -- To find window properties, use xprop and click on the window
 -- WM_CLASS(STRING) shows both instance and class (instance, class)
 -------------------------------------------------------------------------------
@@ -172,7 +189,10 @@ oxwm.bar.set_scheme_occupied(colors.blue, colors.bg, colors.cyan)
 oxwm.bar.set_scheme_selected(colors.blue, colors.red, colors.purple)
 
 -- OR directly set an explicit height in pixels (if supported by your build)
--- oxwm.bar.set_height(35)
+-- oxwm.bar.set_height(30)
+
+-- top or bottom
+oxwm.bar.set_position("top")
 
 -------------------------------------------------------------------------------
 -- Keybindings (loaded from separate file)

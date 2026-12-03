@@ -10,12 +10,17 @@ return function(modkey)
     -- Basic window management
     oxwm.key.bind({ modkey }, "Return", oxwm.spawn_terminal())
 
-    -- Launch launcher
+    -- Launch launcher & Material You Rofi applets
     oxwm.key.bind({ modkey }, "D", oxwm.spawn({ "sh", "-c", "rofi -show drun" }))
+    oxwm.key.bind({ modkey }, "C", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-control-center.sh" }))
+    oxwm.key.bind({ modkey }, "V", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-clipboard.sh" }))
+    oxwm.key.bind({ modkey }, "W", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-wallpaper.sh" }))
+    oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-music.sh" }))
+    oxwm.key.bind({ modkey, "Shift" }, "P", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-screenshot.sh" }))
 
-    -- Copy screenshot to clipboard
-    oxwm.key.bind({ modkey }, "S", oxwm.spawn({ "sh", "-c", "maim -s | xclip -selection clipboard -t image/png" }))
-    oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({ "sh", "-c", "maim | xclip -selection clipboard -t image/png" }))
+    -- Copy screenshot to clipboard (with Dunst thumbnail notification)
+    oxwm.key.bind({ modkey }, "S", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-screenshot.sh --quick-region" }))
+    oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-screenshot.sh --quick-screen" }))
 
 
     oxwm.key.bind({ modkey }, "Q", oxwm.client.kill())
@@ -122,6 +127,32 @@ return function(modkey)
 
     oxwm.key.bind({}, "XF86AudioMute",
         oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; volume-notify mute" }))
+
+    -- Media playback (MPRIS via playerctl / playerctld)
+    oxwm.key.bind({}, "XF86AudioPlay",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify play-pause" }))
+    oxwm.key.bind({}, "XF86AudioPause",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify play-pause" }))
+    oxwm.key.bind({}, "XF86AudioNext",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify next" }))
+    oxwm.key.bind({}, "XF86AudioPrev",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify prev" }))
+    oxwm.key.bind({}, "XF86AudioStop",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify stop" }))
+
+    -- Cohesive Super+Alt media shortcuts (all media actions under Super+Alt+<key>)
+    oxwm.key.bind({ modkey, "Mod1" }, "Space",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify play-pause" }))
+    oxwm.key.bind({ modkey, "Mod1" }, "Right",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify next" }))
+    oxwm.key.bind({ modkey, "Mod1" }, "Left",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify prev" }))
+    oxwm.key.bind({ modkey, "Mod1" }, "L",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify loop" }))
+    oxwm.key.bind({ modkey, "Mod1" }, "S",
+        oxwm.spawn({ "sh", "-c", "export PATH=\"$HOME/.nix-profile/bin:$PATH\"; media-notify shuffle" }))
+    oxwm.key.bind({ modkey, "Mod1" }, "M",
+        oxwm.spawn({ "sh", "-c", "$HOME/nixos-dotfiles/scripts/rofi-applets/rofi-music.sh" }))
 
     -- Brightness
     oxwm.key.bind({}, "XF86MonBrightnessUp",

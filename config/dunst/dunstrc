@@ -1,45 +1,48 @@
 # ~/.config/dunst/dunstrc
-# Tokyo Night (Night) theme for dunst
-# Matches the colors used in your oxwm tokyonight setup
+# Fallback Material You Dark configuration (when ~/.cache/matugen/dunstrc is absent)
 
 [global]
     ### Appearance ###
     monitor = 0
     follow = mouse
-    width = 320
+    width = (320, 360)
     height = (0, 300)
     origin = top-right
-    offset = (20, 50) # distance from the edge
+    offset = (20, 50)
     scale = 0
-    notification_limit = 0
+    notification_limit = 5
+
+    # Material 3 pill progress bar
     progress_bar = true
     progress_bar_height = 8
     progress_bar_frame_width = 1
     progress_bar_min_width = 150
-    progress_bar_max_width = 300
+    progress_bar_max_width = 324
     progress_bar_corner_radius = 4
+    progress_bar_corners = all
+
     indicate_hidden = yes
-    transparency = 10
-    separator_height = 2
-    padding = 12
-    horizontal_padding = 12
-    text_icon_padding = 10
-    frame_width = 2
-    frame_color = "#0db9d7" # Tokyo Night blue
-    gap_size = 8
+    transparency = 0
+    separator_height = 0
+    padding = 16
+    horizontal_padding = 18
+    text_icon_padding = 14
+    frame_width = 1
+    frame_color = "#49454f"
+    gap_size = 10
     separator_color = frame
     sort = yes
     idle_threshold = 120
 
     ### Text ###
-    font = JetBrainsMono Nerd Font Propo 11
-    line_height = 0
+    font = JetBrainsMono Nerd Font Propo 10.5
+    line_height = 3
     markup = full
-    format = "<b>%s</b>\n%b"
+    format = "<span weight='bold' size='105%'>%s</span>\n<span alpha='80%'>%b</span>"
     alignment = left
     vertical_alignment = center
     show_age_threshold = 60
-    ellipsize = middle
+    ellipsize = end
     ignore_newline = no
     stack_duplicates = true
     hide_duplicate_count = false
@@ -51,6 +54,8 @@
     icon_position = left
     min_icon_size = 32
     max_icon_size = 48
+    icon_corner_radius = 10
+    icon_corners = all
 
     ### History ###
     sticky_history = yes
@@ -62,7 +67,8 @@
     always_run_script = true
     title = Dunst
     class = Dunst
-    corner_radius = 10
+    corner_radius = 20
+    corners = all
     ignore_dbusclose = false
     force_xwayland = false
     force_xinerama = false
@@ -71,54 +77,70 @@
     mouse_right_click = close_all
 
 [urgency_low]
-    background = "#16161e"
-    foreground = "#c0caf5"
-    frame_color = "#c0caf5"
+    background = "#1c1b20bf"
+    foreground = "#cbc2db"
+    frame_color = "#49454f"
+    highlight = "#ccc2dc"
     timeout = 2
 
 [urgency_normal]
-    background = "#1a1b26"
-    foreground = "#c0caf5"
-    frame_color = "#c0caf5"
+    background = "#2b2930bf"
+    foreground = "#e6e1e5"
+    frame_color = "#49454f"
+    highlight = "#d0bcff"
     timeout = 3
 
 [urgency_critical]
-    background = "#292e42"
-    foreground = "#db4b4b"
-    frame_color = "#db4b4b"
+    background = "#8c1d18bf"
+    foreground = "#f9dedc"
+    frame_color = "#f2b8b5"
+    highlight = "#f2b8b5"
     timeout = 0
 
 # ---------------------------------------------------------------
-# Custom rules – MUST have a matching filter (stack_tag here)
+# Custom rules – MUST have a matching filter (stack_tag / category / appname)
 # ---------------------------------------------------------------
 [volume]
     stack_tag = volume
-    background = "#1a1b26"
-    foreground = "#7dcfff"   # cyan
-    frame_color = "#7dcfff"
-    highlight = "#7dcfff"    # progress bar matches the cyan accent
+    background = "#2b2930bf"
+    foreground = "#e6e1e5"
+    frame_color = "#49454f"
+    highlight = "#d0bcff"
     timeout = 2
 
 [volume_muted]
     category = volume-muted
-    format = "<b>%s</b> (muted)\n%b"
+    format = "<span weight='bold' size='105%'>%s</span> <span alpha='75%'>(muted)</span>\n<span alpha='80%'>%b</span>"
 
 [brightness]
     stack_tag = brightness
-    background = "#1a1b26"
-    foreground = "#e0af68"   # yellow
-    frame_color = "#e0af68"
-    highlight = "#e0af68"    # progress bar matches the yellow accent
+    background = "#2b2930bf"
+    foreground = "#e6e1e5"
+    frame_color = "#49454f"
+    highlight = "#d0bcff"
     timeout = 2
 
 [opacity]
     stack_tag = opacity
-    background = "#1a1b26"
-    foreground = "#bb9af7"   # magenta/purple
-    frame_color = "#bb9af7"
-    highlight = "#bb9af7"    # progress bar matches the purple accent
+    background = "#2b2930bf"
+    foreground = "#e6e1e5"
+    frame_color = "#49454f"
+    highlight = "#efb8c8"
     timeout = 2
 
 [firefox]
     appname = Firefox
     timeout = 6
+
+[terminal]
+    appname = st
+    timeout = 6
+    script = /run/current-system/sw/bin/dunst-terminal-chime
+
+[media]
+    stack_tag = media
+    background = "#2b2930bf"
+    foreground = "#e6e1e5"
+    frame_color = "#49454f"
+    highlight = "#d0bcff"
+    timeout = 4

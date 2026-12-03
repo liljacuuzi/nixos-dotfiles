@@ -118,6 +118,11 @@ if [ -f "$CACHE_DIR/sequences" ]; then
 fi
 pkill -USR1 -x st 2>/dev/null || true
 
+echo "==> Updating tmux..."
+if command -v tmux >/dev/null 2>&1 && [ -f "$CACHE_DIR/tmux-colors.conf" ] && tmux list-sessions >/dev/null 2>&1; then
+    tmux source-file "$CACHE_DIR/tmux-colors.conf" 2>/dev/null || true
+fi
+
 echo "==> Updating btop..."
 pkill -USR2 -x btop 2>/dev/null || pkill -USR2 -x ".btop-wrapped" 2>/dev/null || true
 
@@ -173,6 +178,10 @@ echo "==> Updating Firefox..."
 
 echo "==> Updating Obsidian..."
 # Snippet output is written directly by matugen into the active vault's snippets/ folder
+true
+
+echo "==> Updating Steam (Millennium)..."
+# Material-Theme's matugen.js polls css/main/colors/matugen.css every 1.5s for live hot-reload
 true
 
 echo "==> Updating Anki..."

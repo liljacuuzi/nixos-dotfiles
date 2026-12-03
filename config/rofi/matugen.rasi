@@ -1,120 +1,196 @@
 /*
- * Matugen Material You theme for rofi
+ * Material You (M3) theme for Rofi powered by Matugen
+ * Inspired by adi1090x/rofi (type-7 pill mode-switcher),
+ * lr-tech/rofi-themes-collection (rounded), and Soulsagate/hypr-material-you.
  */
 
 @import "~/.cache/matugen/rofi-colors.rasi"
 
 * {
-    font: "Monospace 11";
-    background-color: @bg;
-    border: 0px;
+    font:             "JetBrainsMono Nerd Font Propo 11";
+    background-color: @transparent;
+    text-color:       @on-surface;
+    margin:           0px;
+    padding:          0px;
+    spacing:          0px;
 }
 
 window {
-    width: 1050;
-    orientation: horizontal;
-    location: center;
-    anchor: center;
-    transparency: "screenshot";
-    border-color: @transparent;
-    border: 0px;
-    border-radius: 6px;
-    spacing: 0;
-    children: [ mainbox ];
+    width:            840px;
+    location:         center;
+    anchor:           center;
+    transparency:     "real";
+    background-color: @surface-container-glass;
+    border:           1px solid;
+    border-color:     @outline-variant;
+    border-radius:    28px;
+    padding:          20px;
 }
 
 mainbox {
-    spacing: 0;
-    children: [ inputbar, message, listview ];
+    enabled:          true;
+    spacing:          14px;
+    background-color: @transparent;
+    children:         [ "inputbar", "message", "listview", "mode-switcher" ];
 }
 
+/* ---- Material 3 Capsule Search Bar ---- */
 inputbar {
-    color: @kl;
-    padding: 11px;
-    border: 3px 3px 2px 3px;
-    border-color: @primary;
-    border-radius: 6px 6px 0px 0px;
+    enabled:          true;
+    spacing:          12px;
+    padding:          12px 18px;
+    border-radius:    999px;
+    background-color: @surface-container-highest;
+    text-color:       @on-surface;
+    children:         [ "textbox-prompt-colon", "entry" ];
 }
 
-message {
-    padding: 0;
-    border-color: @primary;
-    border: 0px 1px 1px 1px;
-}
-
-entry, prompt, case-indicator {
-    text-font: inherit;
-    text-color: inherit;
+textbox-prompt-colon {
+    enabled:          true;
+    expand:           false;
+    str:              "";
+    padding:          0px 2px 0px 0px;
+    background-color: @transparent;
+    text-color:       @primary;
+    font:             "JetBrainsMono Nerd Font Propo SemiBold 12";
+    vertical-align:   0.5;
 }
 
 entry {
-    cursor: pointer;
+    enabled:           true;
+    background-color:  @transparent;
+    text-color:        @on-surface;
+    cursor:            text;
+    placeholder:       "Search...";
+    placeholder-color: @on-surface-variant;
+    vertical-align:    0.5;
 }
 
-prompt {
-    margin: 0px 5px 0px 0px;
+/* ---- Message Banner (when shown) ---- */
+message {
+    enabled:          true;
+    padding:          10px 16px;
+    border-radius:    16px;
+    background-color: @surface-container-high;
+    text-color:       @on-surface-variant;
 }
 
+textbox {
+    background-color: @transparent;
+    text-color:       inherit;
+    vertical-align:   0.5;
+    horizontal-align: 0.0;
+}
+
+/* ---- App / Entry Grid ---- */
 listview {
-    layout: vertical;
-    padding: 8px;
-    lines: 7;
-    columns: 2;
-    border: 0px 3px 3px 3px;
-    border-radius: 0px 0px 6px 6px;
-    border-color: @primary;
-    dynamic: false;
+    enabled:          true;
+    columns:          2;
+    lines:            6;
+    cycle:            true;
+    dynamic:          true;
+    scrollbar:        false;
+    layout:           vertical;
+    reverse:          false;
+    fixed-height:     false;
+    fixed-columns:    true;
+    spacing:          6px;
+    background-color: @transparent;
+    text-color:       @on-surface;
 }
 
 element {
-    padding: 2px;
-    vertical-align: 1;
-    color: @kl;
-    font: inherit;
+    enabled:          true;
+    spacing:          12px;
+    padding:          10px 14px;
+    border-radius:    16px;
+    background-color: @transparent;
+    text-color:       @on-surface;
+    cursor:           pointer;
 }
 
-element-text {
-    background-color: inherit;
-    text-color: inherit;
-    vertical-align: 0.5;
+element normal.normal {
+    background-color: @transparent;
+    text-color:       @on-surface;
+}
+
+element normal.urgent {
+    background-color: @error-container;
+    text-color:       @on-error-container;
+}
+
+element normal.active {
+    background-color: @secondary-container;
+    text-color:       @on-secondary-container;
 }
 
 element selected.normal {
-    color: @black;
-    background-color: @hv;
+    background-color: @primary;
+    text-color:       @on-primary;
 }
 
-element normal active {
-    background-color: @hv;
-    color: @black;
+element selected.urgent {
+    background-color: @error;
+    text-color:       @on-error;
+}
+
+element selected.active {
+    background-color: @primary;
+    text-color:       @on-primary;
+}
+
+element alternate.normal {
+    background-color: @transparent;
+    text-color:       @on-surface;
+}
+
+element alternate.urgent {
+    background-color: @error-container;
+    text-color:       @on-error-container;
+}
+
+element alternate.active {
+    background-color: @secondary-container;
+    text-color:       @on-secondary-container;
 }
 
 element-icon {
-    background-color: inherit;
-    text-color: inherit;
-    size: 2.5em;
+    background-color: @transparent;
+    text-color:       inherit;
+    size:             32px;
+    cursor:           inherit;
+    vertical-align:   0.5;
 }
 
-element normal urgent {
-    background-color: @ug;
-    color: @black;
+element-text {
+    background-color: @transparent;
+    text-color:       inherit;
+    cursor:           inherit;
+    vertical-align:   0.5;
+    horizontal-align: 0.0;
 }
 
-element selected active {
-    background-color: @hv;
-    color: @black;
+/* ---- Material 3 Pill Mode Switcher ---- */
+mode-switcher {
+    enabled:          true;
+    spacing:          10px;
+    padding:          4px 0px 0px 0px;
+    background-color: @transparent;
+    text-color:       @on-surface-variant;
 }
 
 button {
-    padding: 6px;
-    color: @primary;
+    padding:          8px 14px;
+    border-radius:    999px;
+    background-color: @surface-container-high;
+    text-color:       @on-surface-variant;
+    font:             "JetBrainsMono Nerd Font Propo Medium 10";
+    cursor:           pointer;
     horizontal-align: 0.5;
-    border: 2px 0px 2px 2px;
-    border-radius: 4px 0px 0px 4px;
-    border-color: @primary;
+    vertical-align:   0.5;
 }
 
-button selected normal {
-    border: 2px 0px 2px 2px;
-    border-color: @primary;
+button selected {
+    background-color: @secondary-container;
+    text-color:       @on-secondary-container;
 }

@@ -232,6 +232,7 @@ static void tdefutf8(char);
 static int32_t tdefcolor(const int *, int *, int);
 static void tdeftran(char);
 static void tstrsequence(uchar);
+static void tnotify(const char *, const char *);
 static void selnormalize(void);
 #if !REFLOW_PATCH
 static void selscroll(int, int);
@@ -258,6 +259,7 @@ static int cmdfd;
 static int csdfd;
 #endif // EXTERNALPIPEIN_PATCH
 static pid_t pid;
+static char curtitle[256] = "Terminal";
 #if SIXEL_PATCH
 sixel_state_t sixel_st;
 #endif // SIXEL_PATCH
@@ -2625,6 +2627,54 @@ osc_color_response(int num, int index, int is_osc4)
 }
 
 void
+tnotify(const char *title, const char *body)
+{
+	pid_t npid;
+	const char *summary = (title && title[0]) ? title : "Terminal";
+	const char *msg = (body && body[0]) ? body : "";
+
+	if (msg[0] == '\0' && (!title || title[0] == '\0'))
+		return;
+
+	npid = fork();
+	if (npid == 0) {
+		int devnull = open("/dev/null", O_RDWR);
+		if (devnull >= 0) {
+			dup2(devnull, STDIN_FILENO);
+			dup2(devnull, STDOUT_FILENO);
+			dup2(devnull, STDERR_FILENO);
+			if (devnull > STDERR_FILENO)
+				close(devnull);
+		}
+		if (cmdfd > STDERR_FILENO)
+			close(cmdfd);
+		if (msg[0] != '\0') {
+			char *argv[] = {
+				"notify-send",
+				"-a", "st",
+				"-i", "utilities-terminal",
+				"--",
+				(char *)summary,
+				(char *)msg,
+				NULL
+			};
+			execvp("notify-send", argv);
+		} else {
+			char *argv[] = {
+				"notify-send",
+				"-a", "st",
+				"-i", "utilities-terminal",
+				"--",
+				(char *)summary,
+				NULL
+			};
+			execvp("notify-send", argv);
+		}
+		_exit(127);
+	}
+}
+
+void
 strhandle(void)
 {
 	char *p = NULL, *dec;
@@ -2655,6 +2705,8 @@ strhandle(void)
 		switch (par) {
 		case 0:
 			if (narg > 1) {
+				if (strescseq.args[1][0] != '\0')
+					snprintf(curtitle, sizeof(curtitle), "%s", strescseq.args[1]);
 				#if CSI_22_23_PATCH
 				xsettitle(strescseq.args[1], 0);
 				#else
@@ -2668,12 +2720,15 @@ strhandle(void)
 				xseticontitle(strescseq.args[1]);
 			return;
 		case 2:
-			if (narg > 1)
+			if (narg > 1) {
+				if (strescseq.args[1][0] != '\0')
+					snprintf(curtitle, sizeof(curtitle), "%s", strescseq.args[1]);
 				#if CSI_22_23_PATCH
 				xsettitle(strescseq.args[1], 0);
 				#else
 				xsettitle(strescseq.args[1]);
 				#endif // CSI_22_23_PATCH
+			}
 			return;
 		case 52: /* manipulate selection data */
 			if (narg > 2 && allowwindowops) {
@@ -2692,6 +2747,47 @@ strhandle(void)
 			return;
 		#endif // OSC7_PATCH
 		case 8: /* Clear Hyperlinks */
+			return;
+		case 9: /* desktop notification (iTerm2 OSC 9) */
+			if (narg < 2 || strescseq.args[1][0] == '\0')
+				return;
+			/* Ignore ConEmu OSC 9 subcommands (e.g. 9;4;... progress bar, 9;9;... CWD) */
+			if ((narg >= 3 && strescseq.args[1][1] == '\0' &&
+			     strescseq.args[1][0] >= '1' && strescseq.args[1][0] <= '9') ||
+			    (narg == 2 && !strcmp(strescseq.args[1], "4")))
+				return;
+			{
+				char msg[STR_BUF_SIZ];
+				size_t off = 0;
+				int k;
+
+				msg[0] = '\0';
+				for (k = 1; k < narg && off + 1 < sizeof(msg); k++) {
+					int n = snprintf(msg + off, sizeof(msg) - off, "%s%s",
+					                 k > 1 ? ";" : "", strescseq.args[k]);
+					if (n < 0)
+						break;
+					off += ((size_t)n < sizeof(msg) - off) ? (size_t)n : sizeof(msg) - off - 1;
+				}
+				tnotify(curtitle, msg);
+			}
+			return;
+		case 777: /* desktop notification (OSC 777;notify;title;body) */
+			if (narg >= 3 && !strcmp(strescseq.args[1], "notify")) {
+				char body[STR_BUF_SIZ];
+				size_t off = 0;
+				int k;
+
+				body[0] = '\0';
+				for (k = 3; k < narg && off + 1 < sizeof(body); k++) {
+					int n = snprintf(body + off, sizeof(body) - off, "%s%s",
+					                 k > 3 ? ";" : "", strescseq.args[k]);
+					if (n < 0)
+						break;
+					off += ((size_t)n < sizeof(body) - off) ? (size_t)n : sizeof(body) - off - 1;
+				}
+				tnotify(strescseq.args[2], body);
+			}
 			return;
 		case 10: /* set dynamic VT100 text foreground color */
 		case 11: /* set dynamic VT100 text background color */

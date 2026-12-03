@@ -32,6 +32,11 @@
       url = "github:Darkkal44/qylock";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    wnpcli = {
+      url = "github:keifufu/WebNowPlaying-CLI";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = { self, nixpkgs, home-manager, nix-flatpak, xlibre-overlay, nix-cachyos-kernel, antigravity-nix, silentSDDM, qylock, ... }@inputs:

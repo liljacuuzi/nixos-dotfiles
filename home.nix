@@ -59,16 +59,39 @@ let
       EOF
     '';
   };
+
+  material-theme-steam = pkgs.stdenvNoCC.mkDerivation {
+    pname = "steam-material-theme";
+    version = "1.5.22";
+    src = pkgs.fetchFromGitHub {
+      owner = "kuska1";
+      repo = "Material-Theme";
+      rev = "0773d675851369f1bae2277749787079f2b9cea8";
+      hash = "sha256-iTgLI8j8UNY0yOUMFF4EZAbShpwSGVEf8zKOoHhsovM=";
+    };
+    dontBuild = true;
+    installPhase = ''
+      mkdir -p $out
+      cp -r . $out/
+      # Leave css/main/colors/matugen.css unmanaged so matugen writes it directly
+      rm -f $out/css/main/colors/matugen.css
+    '';
+  };
 in
   {
     imports = [
+      inputs.wnpcli.homeManagerModules.wnpcli
       ./scripts/notify.nix
       ./modules/neovim.nix
       ./modules/suckless.nix
+      ./modules/koharu.nix
     ];
   home.username = "smalldog";
   home.homeDirectory = "/home/smalldog";
   home.stateVersion = "26.05";
+  # Both nixpkgs (nixos-unstable) and home-manager (master) track unstable,
+  # but nixos-unstable bumps its release number a few days before home-manager's release.json.
+  home.enableNixpkgsReleaseCheck = false;
     
   programs.zsh = {
     enable = true;
@@ -95,9 +118,20 @@ in
       cups-start  = "sudo systemctl start cups.socket cups.service && echo 'CUPS active'";
       cups-stop   = "sudo systemctl stop cups.service cups.socket && echo 'CUPS stopped'";
       cups-status = "systemctl status cups.service";
+
+      # on-demand remote & sync services (ollama pattern: not started at boot or on AC plug-in)
+      remote-start    = "sudo systemctl start tailscaled.service rustdesk.service && systemctl --user start antigravity-cli-daemon.service agy-acp.service && echo 'Remote stack active (tailscale + rustdesk + acp + agy)'";
+      remote-stop     = "systemctl --user stop agy-acp.service antigravity-cli-daemon.service; sudo systemctl stop rustdesk.service tailscaled.service && echo 'Remote stack stopped'";
+      acp-start       = "systemctl --user start agy-acp.service && echo 'AGY ACP WebSocket bridge active (ws://<tailscale-ip>:8765)'";
+      acp-stop        = "systemctl --user stop agy-acp.service && echo 'AGY ACP WebSocket bridge stopped'";
+      tailscale-start = "sudo systemctl start tailscaled.service && echo 'Tailscale active'";
+      tailscale-stop  = "sudo systemctl stop tailscaled.service && echo 'Tailscale stopped'";
+      syncthing-start = "sudo systemctl start syncthing.service && echo 'Syncthing active'";
+      syncthing-stop  = "sudo systemctl stop syncthing.service && echo 'Syncthing stopped'";
       # battery conservation
       batenable = "sudo legion_cli --donotexpecthwmon batteryconservation-enable";
       batdisable = "sudo legion_cli --donotexpecthwmon batteryconservation-disable";
+      batstatus = "sudo legion_cli --donotexpecthwmon batteryconservation-status";
 
       # Matugen theme switch shortcut
       themeswitch = "$HOME/nixos-dotfiles/scripts/theme-switch.sh";
@@ -110,6 +144,8 @@ in
       l = "ls -CF --color=auto";
       grep = "grep --color=auto";
       diff = "diff --color=auto";
+      # tool for calling the version of firefox that can be remotely controlled by ai agents
+      firefox-mcp = "firefox --marionette --remote-debugging-port";
     };
 
     initContent = ''
@@ -122,44 +158,60 @@ in
       export LS_COLORS='rs=0:di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:ex=01;32:*.tar=01;31:*.tgz=01;31:*.zip=01;31:*.zst=01;31:*.7z=01;31:*.rar=01;31:*.gz=01;31:*.bz2=01;31:*.xz=01;31:*.png=01;35:*.jpg=01;35:*.jpeg=01;35:*.webp=01;35:*.gif=01;35:*.svg=01;35:*.bmp=01;35:*.ico=01;35:*.mp4=01;33:*.mkv=01;33:*.webm=01;33:*.avi=01;33:*.mov=01;33:*.mp3=00;36:*.flac=00;36:*.wav=00;36:*.ogg=00;36:*.m4a=00;36:*.opus=00;36:*.nix=01;36:*.lua=01;34:*.sh=01;32:*.bash=01;32:*.zsh=01;32:*.py=01;32:*.rs=01;31:*.go=01;36:*.c=01;33:*.h=01;33:*.cpp=01;33:*.js=01;33:*.ts=01;34:*.json=00;33:*.toml=00;33:*.yaml=00;33:*.yml=00;33:*.conf=00;36:*.rasi=00;36:*.pdf=01;31:*.md=01;37:*.txt=00;37:*~=00;90:*.bak=00;90:*.tmp=00;90:*.swp=00;90:*.lock=00;90:'
       zstyle ':completion:*' list-colors "''${(s.:.)LS_COLORS}"
 
-      PROMPT='%B%F{green}%n%f%b in %B%F{blue}%~%f%b %(!.#.$) '
+      PROMPT='%(!.%K{red}.%K{green})%F{black} %n %K{blue}%(!.%F{red}.%F{green})%F{black} %~ %k%F{blue}%f '
 
       setopt PROMPT_SUBST
       autoload -Uz vcs_info add-zsh-hook
+      zmodload zsh/parameter 2>/dev/null || true
       zstyle ':vcs_info:*' enable git
-      zstyle ':vcs_info:*' check-for-changes true
-      zstyle ':vcs_info:*' unstagedstr '*'
-      zstyle ':vcs_info:*' stagedstr '+'
-      zstyle ':vcs_info:git:*' formats '%F{yellow}(%b%u%c)%f'
-      zstyle ':vcs_info:git:*' actionformats '%F{yellow}(%b|%a%u%c)%f'
+      zstyle ':vcs_info:git:*' formats '%b'
+      zstyle ':vcs_info:git:*' actionformats '%b|%a'
 
-      # Timer + Git hooks
+      # Powerline-styled RPROMPT: [✘ Exit] [Jobs] [Time ≥3s] [Nix] [ Git (green=clean, yellow=dirty)]
+      _rprompt_seg() {
+        local bg="$1" fg="$2" text="$3"
+        if [[ -n "$_rp_prev_bg" ]]; then
+          _rp+="%K{''${_rp_prev_bg}}%F{''${bg}}"
+        else
+          _rp+="%k%F{''${bg}}"
+        fi
+        _rp+="%K{''${bg}}%F{''${fg}} ''${text} "
+        _rp_prev_bg="$bg"
+      }
+
       _prompt_preexec() { timer=''${timer:-$SECONDS} }
       _prompt_precmd() {
-        vcs_info
-        cmd_time=""
+        local last_status=$?
+        local cmd_secs=0
         if [[ -n "''${timer:-}" ]]; then
-          local timer_show=$(( SECONDS - timer ))
-          if (( timer_show >= 3 )); then
-            cmd_time="%F{cyan}''${timer_show}s%f "
-          fi
+          cmd_secs=$(( SECONDS - timer ))
           unset timer
         fi
+
+        vcs_info
+        local _rp="" _rp_prev_bg=""
+
+        (( last_status != 0 )) && _rprompt_seg red black "✘ ''${last_status}"
+        (( ''${#jobstates} > 0 )) && _rprompt_seg magenta black "''${#jobstates}j"
+        (( cmd_secs >= 3 )) && _rprompt_seg cyan black "''${cmd_secs}s"
+        [[ -n "''${IN_NIX_SHELL:-}" ]] && _rprompt_seg blue black "nix"
+
+        if [[ -n "''${vcs_info_msg_0_:-}" ]]; then
+          local git_bg="green" git_marks="" git_porcelain=""
+          git_porcelain="$(git status --porcelain 2>/dev/null)"
+          if [[ -n "$git_porcelain" ]]; then
+            git_bg="yellow"
+            [[ "$git_porcelain" == *$'\n'[MADRC]* || "$git_porcelain" == [MADRC]* ]] && git_marks+="+"
+            [[ "$git_porcelain" == *$'\n'?[MD]* || "$git_porcelain" == ?[MD]* || "$git_porcelain" == *$'\n'\?\?* || "$git_porcelain" == \?\?* ]] && git_marks+="*"
+          fi
+          _rprompt_seg "$git_bg" black " ''${vcs_info_msg_0_}''${git_marks:+ ''${git_marks}}"
+        fi
+
+        RPROMPT="''${_rp:+''${_rp}%k%f}"
       }
       add-zsh-hook preexec _prompt_preexec
       add-zsh-hook precmd _prompt_precmd
-
-      nix_info() {
-        [[ -n "''${IN_NIX_SHELL:-}" ]] && echo "%F{blue}[nix]%f "
-      }
-
-      # Combines: [Exit Code] [Background Jobs] [Execution Time] [Nix Shell] (Git Branch*)
-      RPROMPT='%(?..%F{red}[%?]%f )%(1j.%F{magenta}[%jj]%f .)''${cmd_time}$(nix_info)''${vcs_info_msg_0_}'
     '';
-  };
-   
-  programs.neovim = {
-    defaultEditor = true;
   };
 
   home.packages = with pkgs; [
@@ -167,6 +219,9 @@ in
     rofi-power-menu
     localsend
     rofi
+    haskellPackages.greenclip
+    imagemagick
+    google-chrome
     # required for pcmanfm-qt
     (symlinkJoin {
       name = "pcmanfm-qt";
@@ -183,7 +238,9 @@ in
         pcmanfm-qt
       ];
     })
-    obsidian
+    # Pin Obsidian 1.15.1 to Electron 43 (upstream ships 43.8.9); nixpkgs's default
+    # Electron 45 breaks Obsidian's app:// onBeforeRequest handler for Web Workers.
+    (obsidian.override { electron = electron_43; })
     anki
     lutris
     wineWow64Packages.stagingFull
@@ -195,10 +252,14 @@ in
     xsettingsd
     glib
     gsettings-desktop-schemas
+    firefox-devtools-mcp
+    playerctl
   ];
 
   home.sessionVariables = {
     QT_QPA_PLATFORMTHEME = "qt5ct";
+    EDITOR = "nvim";
+    VISUAL = "nvim";
   };
 
   services.redshift = {
@@ -283,13 +344,83 @@ services.udiskie = {
     };
   };
 
+  # Track active MPRIS media player (Firefox, mpv, etc.) for playerctl
+  services.playerctld.enable = true;
+
+  # WebNowPlaying CLI daemon (bridges Firefox WebNowPlaying extension for Loop/Shuffle)
+  programs.wnpcli = {
+    enable = true;
+    service.enable = true;
+  };
+
   # Broadcast GTK & icon theme to running X11 apps via xsettings
   services.xsettingsd = {
     enable = true;
     settings = { };
   };
 
+  # X11 clipboard history daemon for Rofi clipboard applet
+  systemd.user.services.greenclip = {
+    Unit = {
+      Description = "Greenclip X11 clipboard manager daemon";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${pkgs.haskellPackages.greenclip}/bin/greenclip daemon";
+      Restart = "on-failure";
+      RestartSec = "3s";
+    };
+    Install = {
+      WantedBy = [ "graphical-session.target" ];
+    };
+  };
+
   systemd.user.services.xsettingsd.Service.ExecStart = lib.mkForce "${pkgs.xsettingsd}/bin/xsettingsd -c %h/.config/xsettingsd/xsettingsd.conf";
+
+  # Declarative Antigravity remote-control daemon (on-demand via remote-start / remote-stop; stopped by battery-mode if left running)
+  systemd.user.services.antigravity-cli-daemon = {
+    Unit = {
+      Description = "antigravity remote-control daemon";
+      After = [ "network.target" ];
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli}/bin/agy remote-control serve";
+      Restart = "on-failure";
+      RestartSec = "10s";
+      RestartPreventExitStatus = 3;
+      TimeoutStopSec = "30s";
+      StandardOutput = "journal";
+      StandardError = "journal";
+    };
+  };
+
+  # Declarative Antigravity ACP WebSocket bridge for Agmente iOS over Tailscale
+  # (on-demand via acp-start / remote-start / Rofi; stopped by battery-mode if left running;
+  # port 8765 is reachable over trusted tailscale0 and blocked on public Wi-Fi).
+  systemd.user.services.agy-acp = {
+    Unit = {
+      Description = "Antigravity ACP WebSocket bridge (stdio-to-ws on :8765)";
+      After = [ "network.target" ];
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      Type = "simple";
+      WorkingDirectory = "%h";
+      Environment = [
+        "PATH=%h/.gemini/antigravity-cli/bin:/run/wrappers/bin:/etc/profiles/per-user/smalldog/bin:/run/current-system/sw/bin"
+      ];
+      ExecStart = "${pkgs.nodejs}/bin/npx --yes @rebornix/stdio-to-ws@0.2.0 --persist --grace-period 604800 --port 8765 \"${inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli}/bin/agy acp\"";
+      Restart = "on-failure";
+      RestartSec = "5s";
+      TimeoutStopSec = "15s";
+      StandardOutput = "journal";
+      StandardError = "journal";
+    };
+  };
 
   # Dynamic Matugen GTK themes (matugen-a & matugen-b for live hot-reloading)
   xdg.dataFile."themes/matugen-a/gtk-3.0/gtk.css".text = ''
@@ -341,12 +472,21 @@ services.udiskie = {
   # Anki matugen theme addon integration
   home.file.".local/share/Anki2/addons21/matugen".source = create_symlink "${dotfiles}/anki/addons21/matugen";
 
-  # symlink ~/.config to ~/nixos-dotfiles/config/, plus dynamic Yazi & Bat themes
+  # Steam Millennium Material-Theme (static assets symlinked; matugen.css left writable for live updates)
+  xdg.dataFile."Steam/millennium/themes/Material-Theme" = {
+    source = material-theme-steam;
+    recursive = true;
+  };
+
+  # symlink ~/.config to ~/nixos-dotfiles/config/, plus dynamic Yazi, Bat & Firefox M3 themes
   xdg.configFile = (builtins.mapAttrs (name: subpath: {
     source = create_symlink "${dotfiles}/${subpath}";
   }) configs) // {
     "yazi/theme.toml".source = create_symlink "${config.home.homeDirectory}/.cache/matugen/yazi-theme.toml";
     "bat/themes/Matugen.tmTheme".source = create_symlink "${config.home.homeDirectory}/.cache/matugen/bat.tmTheme";
+    "mozilla/firefox/wkv3fy19.default/chrome/userChrome.css".source = create_symlink "${dotfiles}/firefox/userChrome.css";
+    "mozilla/firefox/wkv3fy19.default/chrome/userContent.css".source = create_symlink "${dotfiles}/firefox/userContent.css";
+    "mozilla/firefox/wkv3fy19.default/chrome/matugen-colors.css".source = create_symlink "${config.home.homeDirectory}/.config/matugen/generated/firefox_websites.css";
   };
 
  programs.firefox = {
@@ -354,6 +494,20 @@ services.udiskie = {
   nativeMessagingHosts = [ matugenfox-native ];
 
   policies = {
+    Preferences = {
+      "toolkit.legacyUserProfileCustomizations.stylesheets" = {
+        Value = true;
+        Status = "default";
+      };
+      "svg.context-properties.content.enabled" = {
+        Value = true;
+        Status = "default";
+      };
+      "media.hardwaremediakeys.enabled" = {
+        Value = true;
+        Status = "default";
+      };
+    };
     ExtensionSettings = {
       # keep your existing extensions
       "uBlock0@raymondhill.net" = {
@@ -366,6 +520,14 @@ services.udiskie = {
       };
       "matugenfox@ubaid.com" = {
         install_url = "https://addons.mozilla.org/firefox/downloads/latest/matugenfox/latest.xpi";
+        installation_mode = "force_installed";
+      };
+      "{64b2c525-24ed-4c05-aed1-95ff9e6cef70}" = {
+        install_url = "https://addons.mozilla.org/firefox/downloads/latest/webnowplaying/latest.xpi";
+        installation_mode = "force_installed";
+      };
+      "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" = {
+        install_url = "https://addons.mozilla.org/firefox/downloads/latest/violentmonkey/latest.xpi";
         installation_mode = "force_installed";
       };
       "pywalfox@frewacom.org" = {
@@ -421,6 +583,24 @@ profiles = {
 
   # automatic git signing
   services.ssh-agent.enable = true;
+
+  # Persistent terminal multiplexer for remote SSH/Mosh agy sessions
+  programs.tmux = {
+    enable = true;
+    mouse = true;
+    escapeTime = 0;
+    baseIndex = 1;
+    historyLimit = 50000;
+    focusEvents = true;
+    terminal = "tmux-256color";
+    extraConfig = ''
+      set -ag terminal-overrides ",st-256color:RGB,xterm-256color:RGB,tmux-256color:RGB"
+      set -g renumber-windows on
+      set -g set-clipboard on
+      set -g allow-passthrough on
+      if-shell '[ -f "$HOME/.cache/matugen/tmux-colors.conf" ]' 'source-file "$HOME/.cache/matugen/tmux-colors.conf"'
+    '';
+  };
 
   programs.ssh = {
     enable = true;

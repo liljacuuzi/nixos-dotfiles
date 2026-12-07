@@ -1,5 +1,3 @@
 {
-  imports = [
-    ./ai.nix
-  ];
+  imports = [ ];
 }

@@ -25,6 +25,7 @@
       config.flake.modules.nixos.gaming
       config.flake.modules.nixos.networking
       config.flake.modules.nixos.shell
+      config.flake.modules.nixos.ai
 
       inputs.home-manager.nixosModules.home-manager
       {
@@ -46,6 +47,7 @@
             config.flake.modules.homeManager.gaming
             config.flake.modules.homeManager.networking
             config.flake.modules.homeManager.shell
+            config.flake.modules.homeManager.ai
           ];
         };
       }

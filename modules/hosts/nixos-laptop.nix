@@ -22,6 +22,7 @@
       config.flake.modules.nixos.graphics
       config.flake.modules.nixos.hardware
       config.flake.modules.nixos.power
+      config.flake.modules.nixos.session
 
       # Flatpak support
       inputs.nix-flatpak.nixosModules.nix-flatpak

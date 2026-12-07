@@ -1,4 +1,6 @@
-{ lib, pkgs, inputs, ... }:
+{ inputs, ... }:
+{
+  flake.modules.nixos.session = { lib, pkgs, ... }:
 
 let
   # Fallback wallpaper for SilentSDDM (matches themeswitch default)
@@ -39,7 +41,7 @@ let
       cp -r themes/material-you-dark/. $out/share/qylock/themes/material-you-dark/
 
       # Install our Matugen-enabled material-you-dark Main.qml
-      cp ${../config/qylock/Main.qml} $out/share/qylock/themes/material-you-dark/Main.qml
+      cp ${../../config/qylock/Main.qml} $out/share/qylock/themes/material-you-dark/Main.qml
 
       # Patch SddmShim.qml:
       #  1. Add missing suspend() for the Sleep quick-settings tile
@@ -563,4 +565,5 @@ in
     oxwm-lock
     oxwm-lock-helpers
   ];
+};
 }

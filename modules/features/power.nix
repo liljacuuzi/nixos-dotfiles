@@ -1,4 +1,5 @@
-{ lib, pkgs, ... }:
+{
+  flake.modules.nixos.power = { lib, pkgs, ... }:
 
 let
   # Toggle the panel between 60 Hz (battery) and 165 Hz (AC) at runtime.
@@ -133,4 +134,20 @@ in
       RUN+="${pkgs.power-profiles-daemon}/bin/powerprofilesctl set performance", \
       RUN+="${pkgs.lenovo-legion}/bin/legion_cli balanced"
   '';
+};
+
+  flake.modules.homeManager.power = { ... }:
+    {
+      programs.zsh.shellAliases = {
+        displaypowersave = "PANEL=$(xrandr | awk '/eDP.*connected/ {print $1; exit}'); xrandr --output \"\${PANEL:-eDP-1}\" --mode 1920x1200 --rate 60 && (test -f ~/.fehbg && ~/.fehbg || feh --bg-scale ~/nixos-dotfiles/walls/1920x1200p/tokyo-text.png)";
+        displaybalanced = "PANEL=$(xrandr | awk '/eDP.*connected/ {print $1; exit}'); xrandr --output \"\${PANEL:-eDP-1}\" --mode 2560x1600 --rate 60 && (test -f ~/.fehbg && ~/.fehbg || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png)";
+        displayperformance = "PANEL=$(xrandr | awk '/eDP.*connected/ {print $1; exit}'); xrandr --output \"\${PANEL:-eDP-1}\" --mode 2560x1600 --rate 165 && (test -f ~/.fehbg && ~/.fehbg || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png)";
+        gamma = "xrandr --output eDP-1 --brightness";
+
+        # battery conservation
+        batenable = "sudo legion_cli --donotexpecthwmon batteryconservation-enable";
+        batdisable = "sudo legion_cli --donotexpecthwmon batteryconservation-disable";
+        batstatus = "sudo legion_cli --donotexpecthwmon batteryconservation-status";
+      };
+    };
 }

@@ -10,7 +10,6 @@ let
     picom = "picom";
     oxwm = "oxwm";
     dunst = "dunst";
-    btop = "btop";
     "bat/config" = "bat/config";
     "yazi/keymap.toml" = "yazi/keymap.toml";
     "yazi/yazi.toml" = "yazi/yazi.toml";
@@ -107,19 +106,9 @@ in
     syntaxHighlighting.enable = true;
 
     shellAliases = {
-      displaypowersave = "PANEL=$(xrandr | awk '/eDP.*connected/ {print $1; exit}'); xrandr --output \"\${PANEL:-eDP-1}\" --mode 1920x1200 --rate 60 && (test -f ~/.fehbg && ~/.fehbg || feh --bg-scale ~/nixos-dotfiles/walls/1920x1200p/tokyo-text.png)";
-      displaybalanced = "PANEL=$(xrandr | awk '/eDP.*connected/ {print $1; exit}'); xrandr --output \"\${PANEL:-eDP-1}\" --mode 2560x1600 --rate 60 && (test -f ~/.fehbg && ~/.fehbg || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png)";
-      displayperformance = "PANEL=$(xrandr | awk '/eDP.*connected/ {print $1; exit}'); xrandr --output \"\${PANEL:-eDP-1}\" --mode 2560x1600 --rate 165 && (test -f ~/.fehbg && ~/.fehbg || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png)";
-      gamma = "xrandr --output eDP-1 --brightness";
-
       # restore nvim shellAliases
       vi = "nvim";
       vim = "nvim";
-
-      # printing support
-      cups-start  = "sudo systemctl start cups.socket cups.service && echo 'CUPS active'";
-      cups-stop   = "sudo systemctl stop cups.service cups.socket && echo 'CUPS stopped'";
-      cups-status = "systemctl status cups.service";
 
       # on-demand remote & sync services (ollama pattern: not started at boot or on AC plug-in)
       remote-start    = "sudo systemctl start tailscaled.service rustdesk.service && systemctl --user start antigravity-cli-daemon.service agy-acp.service t3code.service && echo 'Remote stack active (tailscale + rustdesk + t3code + acp + agy)'";
@@ -134,10 +123,6 @@ in
       tailscale-stop  = "sudo systemctl stop tailscaled.service && echo 'Tailscale stopped'";
       syncthing-start = "sudo systemctl start syncthing.service && echo 'Syncthing active'";
       syncthing-stop  = "sudo systemctl stop syncthing.service && echo 'Syncthing stopped'";
-      # battery conservation
-      batenable = "sudo legion_cli --donotexpecthwmon batteryconservation-enable";
-      batdisable = "sudo legion_cli --donotexpecthwmon batteryconservation-disable";
-      batstatus = "sudo legion_cli --donotexpecthwmon batteryconservation-status";
 
       # Matugen theme switch shortcut
       themeswitch = "$HOME/nixos-dotfiles/scripts/theme-switch.sh";

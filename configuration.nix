@@ -17,9 +17,6 @@
     {
       users = [ "smalldog" ];
       commands = [
-        { command = "/run/current-system/sw/bin/legion_cli"; options = [ "NOPASSWD" ]; }
-        { command = "/run/current-system/sw/bin/systemctl start cups.service cups.socket"; options = [ "NOPASSWD" ]; }
-        { command = "/run/current-system/sw/bin/systemctl stop cups.service cups.socket"; options = [ "NOPASSWD" ]; }
         { command = "/run/current-system/sw/bin/systemctl start tailscaled.service rustdesk.service"; options = [ "NOPASSWD" ]; }
         { command = "/run/current-system/sw/bin/systemctl stop rustdesk.service tailscaled.service"; options = [ "NOPASSWD" ]; }
         { command = "/run/current-system/sw/bin/systemctl start tailscaled.service"; options = [ "NOPASSWD" ]; }
@@ -28,10 +25,6 @@
         { command = "/run/current-system/sw/bin/systemctl stop rustdesk.service"; options = [ "NOPASSWD" ]; }
         { command = "/run/current-system/sw/bin/systemctl start syncthing.service"; options = [ "NOPASSWD" ]; }
         { command = "/run/current-system/sw/bin/systemctl stop syncthing.service"; options = [ "NOPASSWD" ]; }
-        { command = "/run/current-system/sw/bin/systemctl start bluetooth.service"; options = [ "NOPASSWD" ]; }
-        { command = "/run/current-system/sw/bin/systemctl stop bluetooth.service"; options = [ "NOPASSWD" ]; }
-        { command = "/run/current-system/sw/bin/rfkill unblock bluetooth"; options = [ "NOPASSWD" ]; }
-        { command = "/run/current-system/sw/bin/rfkill block bluetooth"; options = [ "NOPASSWD" ]; }
       ];
     }
   ];

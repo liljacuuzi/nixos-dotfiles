@@ -20,6 +20,8 @@
       config.flake.modules.nixos.core
       config.flake.modules.nixos.boot
       config.flake.modules.nixos.graphics
+      config.flake.modules.nixos.hardware
+      config.flake.modules.nixos.power
 
       # Flatpak support
       inputs.nix-flatpak.nixosModules.nix-flatpak
@@ -36,6 +38,8 @@
             config.flake.modules.homeManager.suckless
             config.flake.modules.homeManager.core
             config.flake.modules.homeManager.graphics
+            config.flake.modules.homeManager.hardware
+            config.flake.modules.homeManager.power
           ];
         };
       }

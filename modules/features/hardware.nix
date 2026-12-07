@@ -1,10 +1,11 @@
-{ config, lib, pkgs, ... }:
+{
+  flake.modules.nixos.hardware = { config, lib, pkgs, ... }:
 
 let
   # Patched OpenRGB: adds Lenovo Legion 5 Gen 11 (15IAX11, 048d:c615, 1-zone Spectrum)
   # to LenovoUSBController_Gen7_8.
   openrgbPatched = pkgs.openrgb.overrideAttrs (old: {
-    patches = (old.patches or []) ++ [ ../config/openrgb/legion-15iax11-c615.patch ];
+    patches = (old.patches or []) ++ [ ../../config/openrgb/legion-15iax11-c615.patch ];
   });
 
   # Sync Lenovo Legion keyboard RGB with Matugen primary color + screen brightness (AC only),
@@ -217,4 +218,33 @@ in
     # resource monitor with NVIDIA NVML RUNPATH (wrapped with cap_perfmon above)
     btop-cuda
   ];
+
+  # Passwordless sudo for on-demand hardware control (CUPS / Bluetooth / Legion)
+  security.sudo.extraRules = [
+    {
+      users = [ "smalldog" ];
+      commands = [
+        { command = "/run/current-system/sw/bin/legion_cli"; options = [ "NOPASSWD" ]; }
+        { command = "/run/current-system/sw/bin/systemctl start cups.service cups.socket"; options = [ "NOPASSWD" ]; }
+        { command = "/run/current-system/sw/bin/systemctl stop cups.service cups.socket"; options = [ "NOPASSWD" ]; }
+        { command = "/run/current-system/sw/bin/systemctl start bluetooth.service"; options = [ "NOPASSWD" ]; }
+        { command = "/run/current-system/sw/bin/systemctl stop bluetooth.service"; options = [ "NOPASSWD" ]; }
+        { command = "/run/current-system/sw/bin/rfkill unblock bluetooth"; options = [ "NOPASSWD" ]; }
+        { command = "/run/current-system/sw/bin/rfkill block bluetooth"; options = [ "NOPASSWD" ]; }
+      ];
+    }
+  ];
+};
+
+  flake.modules.homeManager.hardware = { config, ... }:
+    {
+      xdg.configFile.btop.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/btop";
+
+      programs.zsh.shellAliases = {
+        # printing support
+        cups-start  = "sudo systemctl start cups.socket cups.service && echo 'CUPS active'";
+        cups-stop   = "sudo systemctl stop cups.service cups.socket && echo 'CUPS stopped'";
+        cups-status = "systemctl status cups.service";
+      };
+    };
 }

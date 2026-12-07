@@ -2,15 +2,12 @@
 {
   flake.nixosConfigurations.nixos-laptop = inputs.nixpkgs.lib.nixosSystem {
     system = "x86_64-linux";
-    specialArgs = { inherit inputs; };
     modules = [
       # Overlays (CachyOS pinned kernel + XLibre stripDamagePatch workaround)
       config.flake.modules.nixos.overlays
 
       # Include the results of the hardware scan.
       ./_hardware-configuration.nix
-
-      ../../configuration.nix
 
       # Dendritic feature modules
       config.flake.modules.nixos.core
@@ -32,10 +29,8 @@
         home-manager = {
           useGlobalPkgs = true;
           useUserPackages = true;
-          extraSpecialArgs = { inherit inputs; };
           backupFileExtension = "backup";
           users.smalldog.imports = [
-            ../../home.nix
             config.flake.modules.homeManager.suckless
             config.flake.modules.homeManager.core
             config.flake.modules.homeManager.graphics

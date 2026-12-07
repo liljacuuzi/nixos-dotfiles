@@ -52,7 +52,7 @@
       };
 
       # Base CLI utilities that don't belong to a single feature module
-      # (Neovim is provided declaratively with plugins via modules/_legacy/neovim.nix)
+      # (Neovim is provided declaratively with plugins via modules/features/shell.nix)
       environment.systemPackages = with pkgs; [
         vim
         wget

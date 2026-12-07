@@ -21,9 +21,8 @@
       config.flake.modules.nixos.session
       config.flake.modules.nixos.browsers
       config.flake.modules.nixos.desktop
-
-      # Flatpak support
-      inputs.nix-flatpak.nixosModules.nix-flatpak
+      config.flake.modules.nixos.theming
+      config.flake.modules.nixos.gaming
 
       inputs.home-manager.nixosModules.home-manager
       {
@@ -41,6 +40,8 @@
             config.flake.modules.homeManager.power
             config.flake.modules.homeManager.browsers
             config.flake.modules.homeManager.desktop
+            config.flake.modules.homeManager.theming
+            config.flake.modules.homeManager.gaming
           ];
         };
       }

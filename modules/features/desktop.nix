@@ -161,7 +161,6 @@ in
 
   environment.sessionVariables = {
     LIBVA_DRIVER_NAME = "iHD";         # Explicit Mesa VA-API driver
-    QT_QPA_PLATFORMTHEME = "qt5ct";    # Qt5 & Qt6 apps follow qt5ct/qt6ct Material You palette
   };
 
   fonts.packages = with pkgs; [
@@ -195,8 +194,6 @@ in
     harfbuzz
     # manage app images (ankiengine)
     gearlever
-    # system-wide icon theme
-    papirus-icon-theme
   ];
 };
 

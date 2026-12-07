@@ -31,8 +31,8 @@ assert_contains() {
 }
 
 setup_env() {
-  rm -rf "$TMP_DIR/bin" "$TMP_DIR/t3home" "$TMP_DIR/logs"
-  mkdir -p "$TMP_DIR/bin" "$TMP_DIR/t3home/userdata" "$TMP_DIR/logs"
+  rm -rf "$TMP_DIR/bin" "$TMP_DIR/t3home" "$TMP_DIR/logs" "$TMP_DIR/proj"
+  mkdir -p "$TMP_DIR/bin" "$TMP_DIR/t3home/userdata" "$TMP_DIR/logs" "$TMP_DIR/proj"
   printf '{"pid":%d,"origin":"http://127.0.0.1:3773"}\n' "$$" > "$TMP_DIR/t3home/userdata/server-runtime.json"
   cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -45,19 +45,26 @@ cat > "$TMP_DIR/logs/t3_stdin.txt"
 printf '{"threadId":"t-1","status":"done"}\n'
 exit "\${STUB_T3_EXIT:-0}"
 EOF
-  chmod +x "$TMP_DIR/bin/curl" "$TMP_DIR/bin/t3"
+  cat > "$TMP_DIR/bin/opencode" <<EOF
+#!/usr/bin/env bash
+pwd > "$TMP_DIR/logs/opencode_cwd.txt"
+printf '%s\n' "\$@" > "$TMP_DIR/logs/opencode_args.txt"
+printf '{"sessionID":"ses_abc123","status":"done"}\n'
+exit "\${STUB_OC_EXIT:-0}"
+EOF
+  chmod +x "$TMP_DIR/bin/curl" "$TMP_DIR/bin/t3" "$TMP_DIR/bin/opencode"
 }
 
 run_target() {
   PATH="$TMP_DIR/bin:$PATH" T3CODE_HOME="$TMP_DIR/t3home" bash "$TARGET" "$@"
 }
 
-# 1. test_health_ok
+# 1. test_health_ok_t3
 setup_env
 out="$(run_target health)"
 rc=0
-echo "$out" | jq -e '.strata == "ok" and .t3 == "ok" and .model == "qwen4-35b-a3b-heretic-v2"' >/dev/null || rc=$?
-assert_eq "0" "$rc" "test_health_ok"
+echo "$out" | jq -e '.strata == "ok" and .backend == "t3" and .t3 == "ok" and .model == "qwen4-35b-a3b-heretic-v2"' >/dev/null || rc=$?
+assert_eq "0" "$rc" "test_health_ok_t3"
 
 # 2. test_health_strata_down
 setup_env
@@ -83,21 +90,21 @@ err="$(run_target health 2>&1 >/dev/null)" || rc=$?
 assert_eq "1" "$rc" "test_health_strata_unloaded_rc"
 assert_contains "loaded" "${err,,}" "test_health_strata_unloaded_msg"
 
-# 4. test_health_t3_dead_pid
+# 4. test_health_t3_dead_falls_back_to_opencode
 setup_env
 printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+out="$(run_target health)"
 rc=0
-err="$(run_target health 2>&1 >/dev/null)" || rc=$?
-assert_eq "1" "$rc" "test_health_t3_dead_pid_rc"
-assert_contains "t3" "${err,,}" "test_health_t3_dead_pid_msg"
+echo "$out" | jq -e '.strata == "ok" and .backend == "opencode" and .t3 == "stopped"' >/dev/null || rc=$?
+assert_eq "0" "$rc" "test_health_t3_dead_opencode_fallback"
 
-# 5. test_run_preserves_exit_2_and_stdin
+# 5. test_run_t3_preserves_exit_2_and_stdin
 setup_env
 PROMPT=$'Line 1 with '\''single'\'' and "double"\nLine 2 with `backticks` and $HOME'
 rc=0
-out="$(printf '%s' "$PROMPT" | STUB_T3_EXIT=2 run_target run --project /tmp/proj --title "[Qwen 1/2] Test" -)" || rc=$?
-assert_eq "2" "$rc" "test_run_exit_2"
-assert_contains "t-1" "$out" "test_run_stdout"
+out="$(printf '%s' "$PROMPT" | STUB_T3_EXIT=2 run_target run --project "$TMP_DIR/proj" --title "[Qwen 1/2] Test" -)" || rc=$?
+assert_eq "2" "$rc" "test_run_t3_exit_2"
+assert_contains "t-1" "$out" "test_run_t3_stdout"
 logged_args="$(cat "$TMP_DIR/logs/t3_args.txt")"
 assert_contains "--provider" "$logged_args" "test_run_provider_flag"
 assert_contains "opencode" "$logged_args" "test_run_provider_val"
@@ -107,14 +114,39 @@ assert_contains "--json" "$logged_args" "test_run_json_flag"
 logged_stdin="$(cat "$TMP_DIR/logs/t3_stdin.txt")"
 assert_eq "$PROMPT" "$logged_stdin" "test_run_stdin_verbatim"
 
-# 6. test_reply_preserves_exit_code
+# 6. test_run_opencode_fallback_when_t3_stopped
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+rc=0
+out="$(printf '%s' "$PROMPT" | STUB_OC_EXIT=0 run_target run --project "$TMP_DIR/proj" --title "[Qwen 1/2] Headless" -)" || rc=$?
+assert_eq "0" "$rc" "test_run_opencode_rc"
+assert_contains "ses_abc123" "$out" "test_run_opencode_stdout"
+assert_eq "$TMP_DIR/proj" "$(cat "$TMP_DIR/logs/opencode_cwd.txt")" "test_run_opencode_cwd"
+oc_args="$(cat "$TMP_DIR/logs/opencode_args.txt")"
+assert_contains "strata/qwen4-35b-a3b-heretic-v2" "$oc_args" "test_run_opencode_model"
+assert_contains "--auto" "$oc_args" "test_run_opencode_auto"
+assert_contains "--format" "$oc_args" "test_run_opencode_format"
+assert_contains "$PROMPT" "$oc_args" "test_run_opencode_prompt_verbatim"
+
+# 7. test_reply_t3_preserves_exit_code
 setup_env
 REPLY_MSG=$'Use option 1.\nCheck `git status`.'
 rc=0
 out="$(printf '%s' "$REPLY_MSG" | STUB_T3_EXIT=0 run_target reply t-1 -)" || rc=$?
-assert_eq "0" "$rc" "test_reply_rc"
+assert_eq "0" "$rc" "test_reply_t3_rc"
 logged_stdin="$(cat "$TMP_DIR/logs/t3_stdin.txt")"
-assert_eq "$REPLY_MSG" "$logged_stdin" "test_reply_stdin_verbatim"
+assert_eq "$REPLY_MSG" "$logged_stdin" "test_reply_t3_stdin_verbatim"
+
+# 8. test_reply_opencode_session
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+rc=0
+out="$(printf '%s' "$REPLY_MSG" | STUB_OC_EXIT=0 run_target reply ses_abc123 -)" || rc=$?
+assert_eq "0" "$rc" "test_reply_opencode_rc"
+oc_args="$(cat "$TMP_DIR/logs/opencode_args.txt")"
+assert_contains "--session" "$oc_args" "test_reply_opencode_session_flag"
+assert_contains "ses_abc123" "$oc_args" "test_reply_opencode_session_id"
+assert_contains "$REPLY_MSG" "$oc_args" "test_reply_opencode_msg_verbatim"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

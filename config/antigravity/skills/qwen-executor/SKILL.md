@@ -8,14 +8,14 @@ description: >-
   with a fresh context per task.
 ---
 
-# Qwen4 Sequential Executioner (T3 Code)
+# Qwen4 Sequential Executioner (T3 Code & `agy` CLI)
 
-Use this skill when you are **Neon High** acting as the Superpowers planner/architect in T3 Code and delegating implementation tasks to local **Qwen4-35B-A3B** (`strata/qwen4-35b-a3b-heretic-v2`).
+Use this skill when you are **Neon High** acting as the Superpowers planner/architect (in T3 Code or standalone `agy` CLI) and delegating implementation tasks to local **Qwen4-35B-A3B** (`strata/qwen4-35b-a3b-heretic-v2`). `qwen-task` automatically uses live T3 Code threads when `t3 serve` is running, and falls back to headless `opencode run` when T3 Code is stopped.
 
 ## Core Rules
 
 1. **Pre-flight health check first:** Run `qwen-task health`.
-   - If it fails (e.g., `strata.service` is stopped on battery or T3 Code server is not running), tell the user briefly and fall back cleanly to normal Neon execution. Do not retry in a loop.
+   - If it fails (e.g., `strata.service` is stopped on battery), tell the user briefly and fall back cleanly to normal Neon execution. Do not retry in a loop.
 2. **Strictly sequential:** Never dispatch more than one `qwen-task run` at a time. Local Strata serves one resident sequence behind a FIFO lock on an 8 GiB RTX 5060; parallel Qwen4 calls only queue and thrash KV cache.
 3. **Fresh Qwen4 per task:** Every task in the approved plan gets its own new `qwen-task run` call so Qwen4 starts with a clean context and never drifts.
 4. **No micromanaging:** `qwen-task run` blocks (`--wait`) until Qwen4 finishes or pauses for help. Do not poll, interrupt, or narrate every tool call Qwen4 makes.

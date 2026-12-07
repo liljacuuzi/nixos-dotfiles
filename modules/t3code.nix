@@ -44,6 +44,7 @@ let
       pkgs.jq
       pkgs.coreutils
       t3code-cli
+      pkgs.opencode
     ];
     text = builtins.readFile ../scripts/qwen-task.sh;
   };

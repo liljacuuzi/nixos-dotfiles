@@ -11,13 +11,13 @@ usage() {
 Usage:
   qwen-task health
   qwen-task run --project <path> [--title <title>] <message | ->
-  qwen-task reply <thread-id> <message | ->
+  qwen-task reply <thread-or-session-id> <message | ->
   qwen-task show <thread-id> [messages]
 EOF
 }
 
-check_health() {
-  local strata_json status loaded model runtime_file pid origin
+check_strata() {
+  local strata_json status loaded model
 
   if ! strata_json="$(curl -fsS --max-time 3 "${STRATA_URL}/health" 2>/dev/null)"; then
     echo "qwen-task: Strata server unreachable at ${STRATA_URL}/health (start strata.service first)" >&2
@@ -38,9 +38,13 @@ check_health() {
     return 1
   fi
 
+  printf '%s' "$model"
+}
+
+t3_origin_if_running() {
+  local runtime_file pid origin
   runtime_file="${T3CODE_HOME}/userdata/server-runtime.json"
   if [ ! -f "$runtime_file" ]; then
-    echo "qwen-task: T3 Code server runtime file not found at ${runtime_file}" >&2
     return 1
   fi
 
@@ -48,16 +52,48 @@ check_health() {
   origin="$(jq -r '.origin // "http://127.0.0.1:3773"' "$runtime_file" 2>/dev/null || true)"
 
   if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
-    echo "qwen-task: T3 Code server (pid=${pid:-none}) is not running" >&2
     return 1
   fi
 
-  jq -nc \
-    --arg strata "ok" \
-    --arg model "$model" \
-    --arg t3 "ok" \
-    --arg origin "$origin" \
-    '{strata: $strata, model: $model, t3: $t3, origin: $origin}'
+  printf '%s' "$origin"
+}
+
+check_health() {
+  local model origin
+  model="$(check_strata)"
+
+  if origin="$(t3_origin_if_running)"; then
+    jq -nc \
+      --arg strata "ok" \
+      --arg model "$model" \
+      --arg backend "t3" \
+      --arg t3 "ok" \
+      --arg origin "$origin" \
+      '{strata: $strata, model: $model, backend: $backend, t3: $t3, origin: $origin}'
+    return 0
+  fi
+
+  if command -v opencode >/dev/null 2>&1; then
+    jq -nc \
+      --arg strata "ok" \
+      --arg model "$model" \
+      --arg backend "opencode" \
+      --arg t3 "stopped" \
+      '{strata: $strata, model: $model, backend: $backend, t3: $t3}'
+    return 0
+  fi
+
+  echo "qwen-task: neither T3 Code server nor opencode CLI is available" >&2
+  return 1
+}
+
+read_message() {
+  local msg="$1"
+  if [ "$msg" = "-" ]; then
+    cat
+  else
+    printf '%s' "$msg"
+  fi
 }
 
 cmd_run() {
@@ -104,30 +140,59 @@ cmd_run() {
     return 1
   fi
 
-  check_health >/dev/null
-
-  # Auto-register a local directory as a T3 Code project if not already tracked
-  if [ -d "$project" ] && ! t3 thread list --project "$project" >/dev/null 2>&1; then
-    t3 project add "$project" >/dev/null 2>&1 || true
-  fi
-
-  local args=(
-    thread start
-    --provider "$QWEN_PROVIDER"
-    --model "$QWEN_MODEL"
-    --wait
-    --json
-  )
-  if [ -n "$title" ]; then
-    args+=(--title "$title")
-  fi
-  args+=("$project" "-")
+  check_strata >/dev/null
 
   local rc=0
-  if [ "$msg" = "-" ]; then
-    t3 "${args[@]}" || rc=$?
+  if t3_origin_if_running >/dev/null; then
+    # Auto-register a local directory as a T3 Code project if not already tracked
+    if [ -d "$project" ] && ! t3 thread list --project "$project" </dev/null >/dev/null 2>&1; then
+      t3 project add "$project" </dev/null >/dev/null 2>&1 || true
+    fi
+
+    local args=(
+      thread start
+      --provider "$QWEN_PROVIDER"
+      --model "$QWEN_MODEL"
+      --wait
+      --json
+    )
+    if [ -n "$title" ]; then
+      args+=(--title "$title")
+    fi
+    args+=("$project" "-")
+
+    if [ "$msg" = "-" ]; then
+      t3 "${args[@]}" || rc=$?
+    else
+      printf '%s' "$msg" | t3 "${args[@]}" || rc=$?
+    fi
+    return "$rc"
+  fi
+
+  # Fallback: headless OpenCode when T3 Code server is not running (e.g. standalone agy CLI)
+  if ! command -v opencode >/dev/null 2>&1; then
+    echo "qwen-task run: T3 Code is stopped and opencode CLI is not on PATH" >&2
+    return 1
+  fi
+
+  local prompt_text
+  prompt_text="$(read_message "$msg")"
+
+  local oc_args=(
+    run
+    --model "$QWEN_MODEL"
+    --auto
+    --format json
+  )
+  if [ -n "$title" ]; then
+    oc_args+=(--title "$title")
+  fi
+  oc_args+=(-- "$prompt_text")
+
+  if [ -d "$project" ]; then
+    (cd "$project" && opencode "${oc_args[@]}") || rc=$?
   else
-    printf '%s' "$msg" | t3 "${args[@]}" || rc=$?
+    opencode "${oc_args[@]}" || rc=$?
   fi
   return "$rc"
 }
@@ -136,17 +201,29 @@ cmd_reply() {
   local thread_id="${1:-}"
   local msg="${2:-}"
   if [ -z "$thread_id" ] || [ -z "$msg" ]; then
-    echo "qwen-task reply: <thread-id> and <message | -> are required" >&2
+    echo "qwen-task reply: <thread-or-session-id> and <message | -> are required" >&2
     usage
     return 1
   fi
 
   local rc=0
-  if [ "$msg" = "-" ]; then
-    t3 thread send --wait --json "$thread_id" "-" || rc=$?
-  else
-    printf '%s' "$msg" | t3 thread send --wait --json "$thread_id" "-" || rc=$?
+  if [[ "$thread_id" != ses_* ]] && t3_origin_if_running >/dev/null; then
+    if [ "$msg" = "-" ]; then
+      t3 thread send --wait --json "$thread_id" "-" || rc=$?
+    else
+      printf '%s' "$msg" | t3 thread send --wait --json "$thread_id" "-" || rc=$?
+    fi
+    return "$rc"
   fi
+
+  if ! command -v opencode >/dev/null 2>&1; then
+    echo "qwen-task reply: T3 Code is stopped and opencode CLI is not on PATH" >&2
+    return 1
+  fi
+
+  local prompt_text
+  prompt_text="$(read_message "$msg")"
+  opencode run --model "$QWEN_MODEL" --auto --format json --session "$thread_id" -- "$prompt_text" || rc=$?
   return "$rc"
 }
 

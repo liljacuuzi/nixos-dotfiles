@@ -115,3 +115,7 @@ output_path = "~/.cache/matugen/colors-gtk.css"
 [templates.steam_millennium]
 input_path = "templates/steam-millennium.css"
 output_path = "~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css"
+
+[templates.chrome]
+input_path = "templates/chrome-policy.json"
+output_path = "~/.cache/matugen/chrome-policy.json"

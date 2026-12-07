@@ -124,7 +124,7 @@ in
 
         rules = (
           {
-            match = "window_type = 'normal' || window_type = 'dialog' || window_type = 'utility' || window_type = 'popup_menu' || window_type = 'dropdown_menu' || window_type = 'tooltip' || window_type = 'notification' || window_type = 'dock' || window_type = 'desktop'";
+            match = "window_type = 'normal' || window_type = 'dialog' || window_type = 'utility' || window_type = 'menu' || window_type = 'popup_menu' || window_type = 'dropdown_menu' || window_type = 'combo' || window_type = 'toolbar' || window_type = 'tooltip' || window_type = 'notification' || window_type = 'dock' || window_type = 'desktop' || window_type = 'dnd' || window_type = 'splash' || window_type = 'unknown'";
             blur-background = false;
             corner-radius = 0;
             shadow = false;
@@ -190,6 +190,27 @@ in
     LIBVA_DRIVER_NAME = "iHD";         # Explicit Mesa VA-API driver
     QT_QPA_PLATFORMTHEME = "qt5ct";    # Qt5 & Qt6 apps follow qt5ct/qt6ct Material You palette
   };
+
+  # Shared cache for Matugen Google Chrome managed policy (BrowserThemeColor)
+  # Exposing /var/cache/matugen-chrome directly as /etc/opt/chrome/policies/managed
+  # lets Chrome's inotify watcher live-reload BrowserThemeColor on every themeswitch.
+  systemd.tmpfiles.rules = [
+    "d /var/cache/matugen-chrome 0755 smalldog users -"
+  ];
+
+  environment.etc."opt/chrome/policies/managed".source = "/var/cache/matugen-chrome";
+
+  system.activationScripts.chrome-matugen-init.text = ''
+    mkdir -p /var/cache/matugen-chrome
+    if [ -f /home/smalldog/.cache/matugen/chrome-policy.json ]; then
+      cp -f /home/smalldog/.cache/matugen/chrome-policy.json /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
+    elif [ ! -f /var/cache/matugen-chrome/matugen.json ]; then
+      printf '{}\n' > /var/cache/matugen-chrome/matugen.json
+    fi
+    chmod 755 /var/cache/matugen-chrome
+    chmod 644 /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
+    chown -R smalldog:users /var/cache/matugen-chrome 2>/dev/null || true
+  '';
 
   # Firefox 137 removed media.ffmpeg.vaapi.enabled; these are the current
   # equivalents for hardware decoding on X11.

@@ -20,6 +20,7 @@ let
     dusky_sites = "dusky_sites";
     "gtk-3.0" = "gtk-3.0";
     "gtk-4.0" = "gtk-4.0";
+    "greenclip.toml" = "greenclip.toml";
   };
 
   matugenfox-src = pkgs.fetchFromGitHub {
@@ -60,6 +61,20 @@ let
     '';
   };
 
+  matugen-chrome-native = pkgs.stdenvNoCC.mkDerivation {
+    pname = "matugen-chrome-native";
+    version = "1.0.0";
+    src = ./config/chrome/matugen-host;
+    dontBuild = true;
+    installPhase = ''
+      mkdir -p $out/bin $out/share/matugen-chrome
+      cp matugen_chrome_host.py $out/share/matugen-chrome/matugen_chrome_host.py
+      printf '#!%s\nexec %s/bin/python3 %s/share/matugen-chrome/matugen_chrome_host.py "$@"\n' \
+        "${pkgs.runtimeShell}" "${pkgs.python3}" "$out" > $out/bin/matugen-chrome-host
+      chmod +x $out/bin/matugen-chrome-host
+    '';
+  };
+
   material-theme-steam = pkgs.stdenvNoCC.mkDerivation {
     pname = "steam-material-theme";
     version = "1.5.22";
@@ -85,6 +100,8 @@ in
       ./modules/neovim.nix
       ./modules/suckless.nix
       ./modules/koharu.nix
+      ./modules/browse.nix
+      ./modules/t3code.nix
     ];
   home.username = "smalldog";
   home.homeDirectory = "/home/smalldog";
@@ -120,8 +137,12 @@ in
       cups-status = "systemctl status cups.service";
 
       # on-demand remote & sync services (ollama pattern: not started at boot or on AC plug-in)
-      remote-start    = "sudo systemctl start tailscaled.service rustdesk.service && systemctl --user start antigravity-cli-daemon.service agy-acp.service && echo 'Remote stack active (tailscale + rustdesk + acp + agy)'";
-      remote-stop     = "systemctl --user stop agy-acp.service antigravity-cli-daemon.service; sudo systemctl stop rustdesk.service tailscaled.service && echo 'Remote stack stopped'";
+      remote-start    = "sudo systemctl start tailscaled.service rustdesk.service && systemctl --user start antigravity-cli-daemon.service agy-acp.service t3code.service && echo 'Remote stack active (tailscale + rustdesk + t3code + acp + agy)'";
+      remote-stop     = "systemctl --user stop t3code.service agy-acp.service antigravity-cli-daemon.service; sudo systemctl stop rustdesk.service tailscaled.service && echo 'Remote stack stopped'";
+      t3-start        = "systemctl --user start t3code.service && echo 'T3 Code server active (https://nixos-laptop.tail900a7d.ts.net — run t3-pair for iPhone QR)'";
+      t3-stop         = "systemctl --user stop t3code.service && echo 'T3 Code server stopped'";
+      t3-pair         = "t3 pair --tailscale";
+      t3-status       = "systemctl --user status t3code.service --no-pager";
       acp-start       = "systemctl --user start agy-acp.service && echo 'AGY ACP WebSocket bridge active (ws://<tailscale-ip>:8765)'";
       acp-stop        = "systemctl --user stop agy-acp.service && echo 'AGY ACP WebSocket bridge stopped'";
       tailscale-start = "sudo systemctl start tailscaled.service && echo 'Tailscale active'";
@@ -146,6 +167,8 @@ in
       diff = "diff --color=auto";
       # tool for calling the version of firefox that can be remotely controlled by ai agents
       firefox-mcp = "firefox --marionette --remote-debugging-port";
+      # tool for launching a dedicated Chrome profile that agy / browse (--auto-connect) can attach to
+      chrome-debug = "google-chrome --remote-debugging-port=9222 --remote-allow-origins=chrome-extension://eehocofokmabjeilfekfljabopnoakch --user-data-dir=\"$HOME/.config/google-chrome-debug\"";
     };
 
     initContent = ''
@@ -478,6 +501,9 @@ services.udiskie = {
     recursive = true;
   };
 
+  # Declarative Matugen Chrome MV3 extension (load unpacked from ~/.local/share/matugen-chrome)
+  xdg.dataFile."matugen-chrome".source = create_symlink "${dotfiles}/chrome/matugen-extension";
+
   # symlink ~/.config to ~/nixos-dotfiles/config/, plus dynamic Yazi, Bat & Firefox M3 themes
   xdg.configFile = (builtins.mapAttrs (name: subpath: {
     source = create_symlink "${dotfiles}/${subpath}";
@@ -487,6 +513,13 @@ services.udiskie = {
     "mozilla/firefox/wkv3fy19.default/chrome/userChrome.css".source = create_symlink "${dotfiles}/firefox/userChrome.css";
     "mozilla/firefox/wkv3fy19.default/chrome/userContent.css".source = create_symlink "${dotfiles}/firefox/userContent.css";
     "mozilla/firefox/wkv3fy19.default/chrome/matugen-colors.css".source = create_symlink "${config.home.homeDirectory}/.config/matugen/generated/firefox_websites.css";
+    "google-chrome/NativeMessagingHosts/matugen_chrome.json".text = builtins.toJSON {
+      name = "matugen_chrome";
+      description = "Matugen Chrome native messaging host for live Material You website theming";
+      path = "${matugen-chrome-native}/bin/matugen-chrome-host";
+      type = "stdio";
+      allowed_origins = [ "chrome-extension://cdpnbdmddbapmakcheeonlehdmgjnpop/" ];
+    };
   };
 
  programs.firefox = {

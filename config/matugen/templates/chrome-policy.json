@@ -1,0 +1,3 @@
+{
+  "BrowserThemeColor": "{{ colors.surface_container_high.default.hex }}"
+}

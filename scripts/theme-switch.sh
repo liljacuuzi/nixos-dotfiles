@@ -176,6 +176,16 @@ echo "==> Updating Firefox..."
 # MatugenFox's native host (matugenfox_host.py) polls firefox_websites.css mtime every 2s
 [ -f "$HOME/.config/matugen/generated/firefox_websites.css" ] || true
 
+echo "==> Updating Google Chrome..."
+CHROME_POLICY_DIR="/var/cache/matugen-chrome"
+if [ -d "$CHROME_POLICY_DIR" ] && [ -f "$CACHE_DIR/chrome-policy.json" ]; then
+    tmp_policy="$CHROME_POLICY_DIR/.matugen.json.tmp.$$"
+    if cp -f "$CACHE_DIR/chrome-policy.json" "$tmp_policy" 2>/dev/null; then
+        chmod 644 "$tmp_policy" 2>/dev/null || true
+        mv -f "$tmp_policy" "$CHROME_POLICY_DIR/matugen.json" 2>/dev/null || rm -f "$tmp_policy"
+    fi
+fi
+
 echo "==> Updating Obsidian..."
 # Snippet output is written directly by matugen into the active vault's snippets/ folder
 true

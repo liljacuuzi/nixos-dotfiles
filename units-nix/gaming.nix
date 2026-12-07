@@ -14,6 +14,7 @@
 
   services.flatpak = {
     enable = true;
+    uninstallUnused = true;
 
     # Flathub is added by default, but being explicit is fine
     remotes = [

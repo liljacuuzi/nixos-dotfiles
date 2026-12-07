@@ -48,7 +48,7 @@ in
 
   # Drop GPU/network-heavy services when unplugged.
   # Bring only the always-wanted ones back when AC returns (ollama, open-webui,
-  # syncthing, tailscaled, rustdesk, agy-acp, and antigravity-cli-daemon stay on-demand:
+  # syncthing, tailscaled, rustdesk, t3code, agy-acp, and antigravity-cli-daemon stay on-demand:
   # start them by hand when needed, and battery-mode still stops them if left running).
   systemd.services.battery-mode = {
     description = "Drop GPU/network-heavy services on battery";
@@ -73,7 +73,8 @@ in
 
       ${pkgs.systemd}/bin/systemctl --machine=smalldog@.host --user --no-block stop \
         antigravity-cli-daemon.service \
-        agy-acp.service || true
+        agy-acp.service \
+        t3code.service || true
 
       DISPLAY=:0 ${oxwm-battery-rate}/bin/oxwm-battery-rate 60
     '';

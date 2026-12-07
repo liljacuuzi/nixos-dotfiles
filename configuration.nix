@@ -27,6 +27,7 @@
       "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
     ];
     experimental-features = [ "nix-command" "flakes" ];
+    auto-optimise-store = true;
   };
 
   # Polkit authentication agent / privilege escalation support
@@ -90,9 +91,18 @@
     dua
   ];
 
+  # Cap systemd crash coredumps so /var/lib/systemd/coredump never piles up
+  systemd.coredump.settings.Coredump = {
+    MaxUse = "256M";
+  };
+
   programs.nh = {
     enable = true;
     flake = "/home/smalldog/nixos-dotfiles";
+    clean = {
+      enable = true;
+      extraArgs = "--keep-since 7d --keep 3";
+    };
   };
 
   # This option defines the first version of NixOS you have installed on this particular machine,

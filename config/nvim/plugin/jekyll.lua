@@ -36,7 +36,7 @@ local function find_jekyll_root()
 end
 
 local function open_url(url)
-    vim.fn.jobstart({ "xdg-open", url }, { detach = true })
+    vim.fn.jobstart({ "firefox", url }, { detach = true })
 end
 
 local function stop_jekyll(silent)
@@ -74,10 +74,15 @@ vim.api.nvim_create_user_command("JekyllPreview", function(opts)
 
     vim.notify(("Starting Jekyll live-reload in %s (port %d)..."):format(root, port), vim.log.levels.INFO)
 
+    local shim = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/jekyll_taint_shim.rb"
+    local existing_rubyopt = vim.env.RUBYOPT or ""
+    local rubyopt = (existing_rubyopt ~= "" and (existing_rubyopt .. " ") or "") .. "-r" .. shim
+
     job_id = vim.fn.jobstart(
         { "bundle", "exec", "jekyll", "serve", "--livereload", "--port", tostring(port) },
         {
             cwd = root,
+            env = { RUBYOPT = rubyopt },
             stdout_buffered = false,
             stderr_buffered = false,
             on_stdout = function(_, data)

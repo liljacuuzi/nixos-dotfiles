@@ -14,10 +14,12 @@ ts_active="OFF"
 systemctl is-active --quiet tailscaled.service 2>/dev/null && ts_active="ON"
 rd_active="OFF"
 systemctl is-active --quiet rustdesk.service 2>/dev/null && rd_active="ON"
+t3_active="OFF"
+systemctl --user is-active --quiet t3code.service 2>/dev/null && t3_active="ON"
 acp_active="OFF"
 systemctl --user is-active --quiet agy-acp.service 2>/dev/null && acp_active="ON"
 
-header="󰤨 ${active_ssid:-Disconnected}${ip_addr:+ ($ip_addr)}  ·  TS: ${ts_active}  ·  RD: ${rd_active}  ·  ACP: ${acp_active}"
+header="󰤨 ${active_ssid:-Disconnected}${ip_addr:+ ($ip_addr)}  ·  TS: ${ts_active}  ·  RD: ${rd_active}  ·  T3: ${t3_active}  ·  ACP: ${acp_active}"
 
 menu=()
 if [ "$wifi_radio" = "enabled" ]; then
@@ -37,6 +39,12 @@ if [ "$rd_active" = "ON" ]; then
     menu+=("󰢹  Stop RustDesk [ON]")
 else
     menu+=("󰢹  Start RustDesk [OFF]")
+fi
+
+if [ "$t3_active" = "ON" ]; then
+    menu+=("󰘦  Stop T3 Code [ON]")
+else
+    menu+=("󰘦  Start T3 Code [OFF]")
 fi
 
 if [ "$acp_active" = "ON" ]; then
@@ -121,6 +129,17 @@ case "$choice" in
     "󰢹  Stop RustDesk [ON]")
         sudo /run/current-system/sw/bin/systemctl stop rustdesk.service
         notify-send -u low "RustDesk" "RustDesk service stopped"
+        ;;
+    "󰘦  Start T3 Code [OFF]")
+        if systemctl --user start t3code.service; then
+            notify-send -u low "T3 Code" "Server started (:3773)"
+        else
+            notify-send -u critical "T3 Code" "Failed to start t3code.service"
+        fi
+        ;;
+    "󰘦  Stop T3 Code [ON]")
+        systemctl --user stop t3code.service
+        notify-send -u low "T3 Code" "Server stopped"
         ;;
     "󰚩  Start AGY ACP [OFF]")
         if systemctl --user start agy-acp.service; then

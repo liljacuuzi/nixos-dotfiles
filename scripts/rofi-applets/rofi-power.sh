@@ -26,6 +26,7 @@ svc_badge() {
 ts_s="$(svc_badge sys tailscaled.service)"
 rd_s="$(svc_badge sys rustdesk.service)"
 st_s="$(svc_badge sys syncthing.service)"
+t3_s="$(svc_badge user t3code.service)"
 acp_s="$(svc_badge user agy-acp.service)"
 ag_s="$(svc_badge user antigravity-cli-daemon.service)"
 cu_s="$(svc_badge sys cups.service)"
@@ -53,6 +54,7 @@ menu=(
     "󰖂  Tailscale [${ts_s}]"
     "󰢹  RustDesk [${rd_s}]"
     "󰓦  Syncthing [${st_s}]"
+    "󰘦  T3 Code (:3773) [${t3_s}]"
     "󰚩  AGY ACP (WS :8765) [${acp_s}]"
     "󰚩  Antigravity Daemon [${ag_s}]"
     "󰐪  CUPS Printing [${cu_s}]"
@@ -114,6 +116,17 @@ case "$choice" in
     *"Syncthing [OFF]")
         sudo /run/current-system/sw/bin/systemctl start syncthing.service
         notify-send -u low "Syncthing" "Started"
+        ;;
+    *"T3 Code (:3773) [ON]")
+        systemctl --user stop t3code.service
+        notify-send -u low "T3 Code" "Server stopped"
+        ;;
+    *"T3 Code (:3773) [OFF]")
+        if systemctl --user start t3code.service; then
+            notify-send -u low "T3 Code" "Server started (:3773)"
+        else
+            notify-send -u critical "T3 Code" "Failed to start t3code.service"
+        fi
         ;;
     *"AGY ACP (WS :8765) [ON]")
         systemctl --user stop agy-acp.service

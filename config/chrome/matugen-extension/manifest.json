@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Matugen Chrome",
+  "version": "1.0.0",
+  "description": "Live Material You (Matugen) website theming synced with dusky_sites and themeswitch.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvtcVd9rgEAmQRxo2QMEcDxLfHzsYWqu3hLw56mtGvTH+goQotN9BH8vjqDwSATVFe2s/IVATjAJnjcnFLZRMJHo+Z78ooIAPX+8V6LMItDNGBLOrrPqTEjA3g/AzwrjYb6yjOsb28rf0Wjk5OZvh5QV0NdjTKRUJfDoV+Niqs79LQzrCB0AT5Y1nQ1lLu7w90O9CdadzrKwtCVOcJkhgFO1ADMvrRnXib0P6FH2hVkvw4N2MmsTd4a/pjFTybaa035WhcML3y6UQCCH40F0cyga/XoN6cXxNfgdEyca5sVv3cT1XoST7eaSLDW639jZSvgMoEjnVH9liLTcj9+4xZwIDAQAB",
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ]
+}

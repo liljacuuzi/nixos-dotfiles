@@ -8,8 +8,46 @@ IMG_DIR="/tmp/greenclip"
 FROM_HUB=0
 [ "${1:-}" = "--from-hub" ] && FROM_HUB=1
 
+clear_history() {
+    # 1. Stop greenclip daemon so it drops stale in-memory history & lastSel
+    if systemctl --user is-active --quiet greenclip.service 2>/dev/null; then
+        systemctl --user stop greenclip.service
+    else
+        pkill -x greenclip 2>/dev/null || true
+    fi
+
+    # 2. Wipe binary history file and all cached image files (.png/.jpeg/.bmp)
+    greenclip clear >/dev/null 2>&1 || true
+    rm -f "$HOME/.cache/greenclip.history"
+    if [ -d "$IMG_DIR" ]; then
+        find "$IMG_DIR" -maxdepth 1 -type f \( -name '*.png' -o -name '*.jpeg' -o -name '*.jpg' -o -name '*.bmp' \) -delete 2>/dev/null || true
+    fi
+
+    # 3. Clear active X11 CLIPBOARD and PRIMARY selections so the last copied item
+    #    doesn't immediately boomerang back when greenclip daemon starts
+    if command -v xclip >/dev/null 2>&1; then
+        xclip -selection clipboard -i </dev/null >/dev/null 2>&1 || true
+        xclip -selection primary -i </dev/null >/dev/null 2>&1 || true
+    fi
+
+    # 4. Restart greenclip daemon with a clean state so the very next copy is captured
+    if systemctl --user list-unit-files greenclip.service >/dev/null 2>&1; then
+        systemctl --user start greenclip.service
+    else
+        nohup greenclip daemon >/dev/null 2>&1 &
+    fi
+}
+
+img_mime() {
+    case "${1,,}" in
+        *.jpeg|*.jpg) echo "image/jpeg" ;;
+        *.bmp)        echo "image/bmp" ;;
+        *)            echo "image/png" ;;
+    esac
+}
+
 if [ "${1:-}" = "--clear" ]; then
-    greenclip clear
+    clear_history
     notify-send -u low "Clipboard" "Clipboard history cleared"
     exit 0
 fi
@@ -46,7 +84,7 @@ show_image_grid() {
         if [ -d "$IMG_DIR" ]; then
             while IFS= read -r img; do
                 [ -f "$img" ] && imgs+=("$img")
-            done < <(ls -t "$IMG_DIR"/*.png 2>/dev/null || true)
+            done < <(find "$IMG_DIR" -maxdepth 1 -type f \( -name '*.png' -o -name '*.jpeg' -o -name '*.jpg' -o -name '*.bmp' \) -printf '%T@ %p\n' 2>/dev/null | sort -rn | cut -d' ' -f2- || true)
         fi
 
         if [ "${#imgs[@]}" -eq 0 ]; then
@@ -94,7 +132,7 @@ show_image_grid() {
             preview_in_feh "$target"
             continue
         elif [ "$rc" -eq 0 ]; then
-            xclip -selection clipboard -t image/png < "$target"
+            xclip -selection clipboard -t "$(img_mime "$target")" < "$target"
             notify-send -u low -i "$target" "Clipboard" "Image copied to clipboard"
             exit 0
         fi
@@ -107,7 +145,7 @@ show_image_grid() {
 while true; do
     img_count=0
     if [ -d "$IMG_DIR" ]; then
-        img_count="$(find "$IMG_DIR" -maxdepth 1 -type f -name '*.png' 2>/dev/null | wc -l | tr -d ' ')"
+        img_count="$(find "$IMG_DIR" -maxdepth 1 -type f \( -name '*.png' -o -name '*.jpeg' -o -name '*.jpg' -o -name '*.bmp' \) 2>/dev/null | wc -l | tr -d ' ')"
     fi
 
     ROW_KIND=()
@@ -122,9 +160,10 @@ while true; do
 
     while IFS= read -r line; do
         [ -n "$line" ] || continue
-        if [[ "$line" =~ ^image/png[[:space:]]+([-0-9]+)$ ]]; then
-            id="${BASH_REMATCH[1]}"
-            img="${IMG_DIR}/${id}.png"
+        if [[ "$line" =~ ^image/(png|jpeg|bmp)[[:space:]].*[[:space:]](-?[0-9]+)$ ]]; then
+            ext="${BASH_REMATCH[1]}"
+            id="${BASH_REMATCH[2]}"
+            img="${IMG_DIR}/${id}.${ext}"
             if [ -f "$img" ]; then
                 dims="$(img_dims "$img")"
                 rofi_input+="󰋩  Image${dims:+ (${dims})}\0icon\x1f${img}\n"
@@ -170,7 +209,7 @@ while true; do
                 preview_in_feh "$data"
                 continue
             elif [ "$rc" -eq 0 ]; then
-                xclip -selection clipboard -t image/png < "$data"
+                xclip -selection clipboard -t "$(img_mime "$data")" < "$data"
                 notify-send -u low -i "$data" "Clipboard" "Image copied to clipboard"
                 exit 0
             fi
@@ -182,7 +221,7 @@ while true; do
             fi
             ;;
         clear)
-            greenclip clear
+            clear_history
             notify-send -u low "Clipboard" "Clipboard history cleared"
             exit 0
             ;;

@@ -19,7 +19,7 @@ oxwm.set_layout("dwindle")
 package.path = os.getenv("HOME") .. "/.cache/matugen/?.lua;" .. package.path
 local ok, colors = pcall(require, "colors")
 if not ok then
-    colors = require("tokyonight")
+	colors = require("tokyonight")
 end
 -- local tags = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }
 local tags = { "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]", "[9]" } -- Example of nerd font icon tags
@@ -29,85 +29,85 @@ local block_color = colors.block_fg or colors.blue or colors.light_blue
 local divider_color = colors.sep or colors.grey
 
 local blocks = {
-    oxwm.bar.block.shell({
-        format = "{}",
-        command = os.getenv("HOME") .. "/nixos-dotfiles/scripts/media-status.sh",
-        interval = 2,
-        color = block_color,
-        underline = true,
-        click = os.getenv("HOME") .. "/nixos-dotfiles/scripts/rofi-applets/rofi-music.sh",
-    }),
-    oxwm.bar.block.static({
-        text = "│",
-        interval = 999999999,
-        color = divider_color,
-        underline = false,
-    }),
-    oxwm.bar.block.battery({
-        battery_name = "BAT1",
-        format = "Bat: {}%",
-        charging = "⚡󰥅 {}%",
-        discharging = "-󰥅 : {}%",
-        full = "✓ 󰥅 {}%",
-        interval = 10,
-        signal = 1,
-        color = block_color,
-        underline = true,
-        click = "~/nixos-dotfiles/scripts/rofi-applets/rofi-power.sh",
-    }),
-    oxwm.bar.block.static({
-        text = "│",
-        interval = 999999999,
-        color = divider_color,
-        underline = false,
-    }),
-    oxwm.bar.block.ram({
-        format = "󰍛: {used} Gb",
-        interval = 5,
-        color = block_color,
-        underline = true,
-        click = "st -e btop"
-    }),
-    oxwm.bar.block.static({
-        text = "│",
-        interval = 999999999,
-        color = divider_color,
-        underline = false,
-    }),
-    oxwm.bar.block.datetime({
-        format = "󰸘 {}",
-        date_format = "%a, %b %d, %H:%M:%S",
-        interval = 1,
-        color = block_color,
-        underline = true,
-    }),
-    oxwm.bar.block.static({
-        text = "│",
-        interval = 999999999,
-        color = divider_color,
-        underline = false,
-    }),
-    oxwm.bar.block.shell({
-        format = "{}",
-        command = "~/nixos-dotfiles/scripts/weather-status.sh",
-        interval = 60,
-        color = block_color,
-        underline = true,
-        click = "~/nixos-dotfiles/scripts/weather-status.sh --open",
-    }),
-    oxwm.bar.block.static({
-        text = "│",
-        interval = 999999999,
-        color = divider_color,
-        underline = false,
-    }),
-    oxwm.bar.block.static({
-        text = "󰒓",
-        interval = 999999999,
-        color = block_color,
-        underline = true,
-        click = "~/nixos-dotfiles/scripts/rofi-applets/rofi-control-center.sh",
-    }),
+	oxwm.bar.block.shell({
+		format = "{}",
+		command = os.getenv("HOME") .. "/nixos-dotfiles/scripts/media-status.sh",
+		interval = 2,
+		color = block_color,
+		underline = true,
+		click = os.getenv("HOME") .. "/nixos-dotfiles/scripts/rofi-applets/rofi-music.sh",
+	}),
+	oxwm.bar.block.static({
+		text = "│",
+		interval = 999999999,
+		color = divider_color,
+		underline = false,
+	}),
+	oxwm.bar.block.battery({
+		battery_name = "BAT1",
+		format = "Bat: {}%",
+		charging = "⚡󰥅 {}%",
+		discharging = "-󰥅 : {}%",
+		full = "✓ 󰥅 {}%",
+		interval = 10,
+		signal = 1,
+		color = block_color,
+		underline = true,
+		click = "~/nixos-dotfiles/scripts/rofi-applets/rofi-power.sh",
+	}),
+	oxwm.bar.block.static({
+		text = "│",
+		interval = 999999999,
+		color = divider_color,
+		underline = false,
+	}),
+	oxwm.bar.block.ram({
+		format = "󰍛: {used} Gb",
+		interval = 5,
+		color = block_color,
+		underline = true,
+		click = "st -e btop"
+	}),
+	oxwm.bar.block.static({
+		text = "│",
+		interval = 999999999,
+		color = divider_color,
+		underline = false,
+	}),
+	oxwm.bar.block.datetime({
+		format = "󰸘 {}",
+		date_format = "%a, %b %d, %H:%M:%S",
+		interval = 1,
+		color = block_color,
+		underline = true,
+	}),
+	oxwm.bar.block.static({
+		text = "│",
+		interval = 999999999,
+		color = divider_color,
+		underline = false,
+	}),
+	oxwm.bar.block.shell({
+		format = "{}",
+		command = "~/nixos-dotfiles/scripts/weather-status.sh",
+		interval = 60,
+		color = block_color,
+		underline = true,
+		click = "~/nixos-dotfiles/scripts/weather-status.sh --open",
+	}),
+	oxwm.bar.block.static({
+		text = "│",
+		interval = 999999999,
+		color = divider_color,
+		underline = false,
+	}),
+	oxwm.bar.block.static({
+		text = "󰒓",
+		interval = 999999999,
+		color = block_color,
+		underline = true,
+		click = "~/nixos-dotfiles/scripts/rofi-applets/rofi-control-center.sh",
+	}),
 };
 -------------------------------------------------------------------------------
 -- Basic Settings
@@ -153,9 +153,10 @@ oxwm.gaps.set_outer(5, 5)
 -- 4 is games
 -- 5 is video players
 -- 6 is discord / talking
---
+-- 8 is chrome
+-- 9 is agy
 oxwm.rule.add({ instance = "gimp", floating = true })
-oxwm.rule.add({ instance = "btop", floating = true })
+oxwm.rule.add({ instance = "btop" })
 oxwm.rule.add({ class = "firefox", tag = 1 })
 oxwm.rule.add({ instance = "obsidian", tag = 2 })
 oxwm.rule.add({ instance = "anki", tag = 3 })
@@ -167,7 +168,7 @@ oxwm.rule.add({ instance = "mpv", tag = 5 })
 oxwm.rule.add({ instance = "discord", tag = 6 })
 -- making sure that the file copy window doesnt tile, and the folder that pops up when uploading something toa website
 oxwm.rule.add({ instance = "ripdrag", floating = true })
-oxwm.rule.add({ instance = "pcmanfm-qt", floating = true })
+oxwm.rule.add({ class = "pcmanfm-qt", floating = true, fullscreen = true })
 oxwm.rule.add({ class = "feh-preview", floating = true })
 oxwm.rule.add({ instance = "feh-preview", floating = true })
 -- To find window properties, use xprop and click on the window
@@ -213,7 +214,7 @@ screen_lock.setup()
 -- oxwm.autostart("picom")
 -- Restore last matugen wallpaper and colors across reboots, with fallback
 oxwm.autostart(
-    "sh -c '[ -f ~/.cache/matugen/colors.Xresources ] && xrdb -merge ~/.cache/matugen/colors.Xresources; if [ -f ~/.cache/matugen/colors.lua ] && [ -f ~/.cache/matugen/wallpaper ]; then feh --bg-scale \"$(cat ~/.cache/matugen/wallpaper)\"; else ~/nixos-dotfiles/scripts/theme-switch.sh --restore || (test -f ~/.fehbg && ~/.fehbg) || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png; fi'")
+	"sh -c '[ -f ~/.cache/matugen/colors.Xresources ] && xrdb -merge ~/.cache/matugen/colors.Xresources; if [ -f ~/.cache/matugen/colors.lua ] && [ -f ~/.cache/matugen/wallpaper ]; then feh --bg-scale \"$(cat ~/.cache/matugen/wallpaper)\"; else ~/nixos-dotfiles/scripts/theme-switch.sh --restore || (test -f ~/.fehbg && ~/.fehbg) || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png; fi'")
 oxwm.autostart(
-    "sh -c 'if [ -f ~/.cache/matugen/dunstrc ]; then exec dunst -config ~/.cache/matugen/dunstrc; else exec dunst; fi'") -- make sure dunst is running with matugen colors for notifications
+	"sh -c 'if [ -f ~/.cache/matugen/dunstrc ]; then exec dunst -config ~/.cache/matugen/dunstrc; else exec dunst; fi'") -- make sure dunst is running with matugen colors for notifications
 -- oxwm.autostart("nm-applet")

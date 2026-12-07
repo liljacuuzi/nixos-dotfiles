@@ -1,17 +1,20 @@
 { lib, pkgs, ... }:
 
 let
-  strataModelDir = "/home/smalldog/.cache/koharu/store/huggingface/models/HauhauCS--Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive/snapshots/f12a584fecbeb5f20001130d8ecd66c9327ae685";
-  strataModelPath = "${strataModelDir}/Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-Q4_K_P.gguf";
-  strataMmprojPath = "${strataModelDir}/mmproj-Qwen3.6-35B-A3B-Uncensored-HauhauCS-Aggressive-f16.gguf";
+  strataModelDir = "/home/smalldog/.local/share/strata/models/qwen4-35b-a3b-heretic-v2";
+  strataTrunkPath = "${strataModelDir}/qwen4-heretic-v2-ud-iq4_xs-trunk40.gguf";
+  strataPackDir = "${strataModelDir}/pack";
+  strataProfilePath = "${strataModelDir}/expert-profile-40x256.bin";
+  strataPlePath = "${strataModelDir}/Qwen4-35B-A3B-Uncensored-Heretic-v2-UD-IQ4_XS-00002-of-00002.gguf";
+  strataMmprojPath = "${strataModelDir}/mmproj-Qwen4-35B-A3B-BF16.gguf";
 
-  strata-engine = pkgs.stdenv.mkDerivation {
-    pname = "strata-engine";
-    version = "0.1.69";
+  strata-q4-lite = pkgs.stdenv.mkDerivation {
+    pname = "strata-q4-lite";
+    version = "0.1.75.1";
 
     src = pkgs.fetchurl {
-      url = "https://github.com/Niko1221/Strata/releases/download/v0.2.22/strata-engine-0.1.69-linux-x86_64-cuda-cuda13.tar.gz";
-      hash = "sha256-heLLHxYkJp7rQsIbJpNADuiYYlvMtb6ZT/EB00dPCD8=";
+      url = "https://github.com/Niko1221/Strata/releases/download/v0.2.28/strata-q4-lite-0.1.75.1-linux-x86_64-cuda-cuda13.tar.gz";
+      hash = "sha256-Yf1/FZbzZmX2FM5zxRqfEyGs9Z4s2Wjl4ewD6cI6dxk=";
     };
 
     sourceRoot = ".";
@@ -30,23 +33,23 @@ let
 
     installPhase = ''
       runHook preInstall
-      mkdir -p "$out/lib/strata-engine" "$out/bin"
+      mkdir -p "$out/lib/strata-q4-lite" "$out/bin"
       cp -a BUILD.json engine-component.json SYSTEM-LIBS.txt \
         libcublas.so.13 libcublasLt.so.13 libcudart.so.13 \
-        strata strata-split-2-sm120 strata-split-2-sm86 strata-vision \
-        "$out/lib/strata-engine/"
-      chmod +x "$out/lib/strata-engine/strata" \
-        "$out/lib/strata-engine/strata-split-2-sm120" \
-        "$out/lib/strata-engine/strata-split-2-sm86" \
-        "$out/lib/strata-engine/strata-vision"
-      ln -s "$out/lib/strata-engine/strata" "$out/bin/strata-engine"
+        strata strata-q4-lite strata-vision \
+        "$out/lib/strata-q4-lite/"
+      chmod +x "$out/lib/strata-q4-lite/strata" \
+        "$out/lib/strata-q4-lite/strata-q4-lite" \
+        "$out/lib/strata-q4-lite/strata-vision"
+      ln -s "$out/lib/strata-q4-lite/strata" "$out/bin/strata-engine"
+      ln -s "$out/lib/strata-q4-lite/strata-q4-lite" "$out/bin/strata-q4-lite"
       runHook postInstall
     '';
 
     postFixup = ''
-      for f in strata strata-split-2-sm120 strata-split-2-sm86 strata-vision \
+      for f in strata strata-q4-lite strata-vision \
                libcublas.so.13 libcublasLt.so.13 libcudart.so.13; do
-        addDriverRunpath "$out/lib/strata-engine/$f"
+        addDriverRunpath "$out/lib/strata-q4-lite/$f"
       done
     '';
   };
@@ -60,15 +63,16 @@ let
     regex
     requests
     tqdm
+    zstandard
   ]);
 
   strata-control = pkgs.stdenv.mkDerivation {
     pname = "strata-control";
-    version = "0.1.70";
+    version = "0.1.75.2";
 
     src = pkgs.fetchurl {
-      url = "https://github.com/Niko1221/Strata/releases/download/v0.2.23/strata-control-0.1.70-linux-x86_64.tar.gz";
-      hash = "sha256-842FvVvRk5OAjivQx4Z+NMT+2WgGU3HXfzfBHEUe62o=";
+      url = "https://github.com/Niko1221/Strata/releases/download/v0.2.28/strata-control-0.1.75.2-linux-x86_64.tar.gz";
+      hash = "sha256-9kLAlmTW/E+4z+pZfZM1N8XPwGJqxBCIGzbxOZrkmYs=";
     };
 
     sourceRoot = ".";
@@ -78,7 +82,7 @@ let
     installPhase = ''
       runHook preInstall
       mkdir -p "$out/share/strata-control" "$out/bin"
-      cp -a serve strata_control tools data third_party VERSION COMMIT BUNDLE.json \
+      cp -a serve strata_control strata_cli tools data third_party VERSION COMMIT BUNDLE.json \
         "$out/share/strata-control/"
       printf '%s\n' \
         '#!${pkgs.bash}/bin/bash' \
@@ -95,38 +99,57 @@ let
     '';
   };
 
-  # Optimized for RTX 5060 Laptop (8 GB VRAM) + 32 GB RAM + Qwen3.6-35B-A3B Q4_K_P:
-  # - Points directly at Koharu's existing GGUF (zero duplicated disk space)
-  # - --max-context 204800 (200K context)
-  # - --kv fp4 (rotated 4-bit q4_0 KV cache: ~1.12 GiB at 200K across 10 attention layers
-  #   instead of ~9.0 GiB at fp32, leaving maximum VRAM for dense weights + hot experts)
-  # - --prefill auto (auto-sizes prompt chunks for 8 GB VRAM)
-  # - --mtp 0 (this GGUF has no MTP block)
-  strataConfig = pkgs.writeText "strata-qwen36.json" (builtins.toJSON {
-    arch = "qwen35moe";
+  # Optimized for RTX 5060 Laptop (8 GB VRAM) + 30.8 GiB RAM (<= 26 GB total cap)
+  # running OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF (UD-IQ4_XS split):
+  # - trunk40.gguf (19 GiB) + pack/ (773 MiB, native_experts.txt for AVX2 CPUs)
+  # - 00002-of-00002.gguf (10.7 GiB PLE n-gram table) streamed from NVMe via --ple-gguf
+  # - --max-context 204800 (200K context) + --kv q4_0 --kv-grow (allocates KV VRAM only
+  #   for active cells, leaving maximum VRAM for hot experts during short agent runs)
+  # - --ram-keep-gib 5 guarantees >= 5 GiB free RAM (<= 25.8 GiB used out of 30.8 GiB)
+  # - --vision + CPU elastic strata-vision for Koharu manga translation & Open WebUI image input
+  # - model_name must not be bare "qwen4-35b-a3b" (which Strata maps to the .strata Compact tier)
+  strataConfig = pkgs.writeText "strata-qwen4.json" (builtins.toJSON {
+    arch = "qwen4exp_q4_lite";
     backend = "cuda";
-    model_name = "qwen3.6-35b-a3b";
-    exe = "${strata-engine}/lib/strata-engine/strata";
-    tokenizer = "/var/lib/strata/tokenizer";
+    model_name = "qwen4-35b-a3b-heretic-v2";
+    mtp = false;
+    exe = "${strata-q4-lite}/lib/strata-q4-lite/strata";
+    tokenizer = "${strataPackDir}/tokenizer";
     vision = {
-      exe = "${strata-engine}/lib/strata-engine/strata-vision";
+      exe = "${strata-q4-lite}/lib/strata-q4-lite/strata-vision";
       mmproj = strataMmprojPath;
-      model = strataModelPath;
+      model = strataTrunkPath;
       gpu = false;
       elastic = true;
       max_tokens = 512;
     };
     args = [
+      "--pack"
+      strataPackDir
       "--native"
-      strataModelPath
+      strataTrunkPath
+      "--native-dense-gguf"
+      strataTrunkPath
+      "--ple-gguf"
+      strataPlePath
+      "--expert-profile"
+      strataProfilePath
+      "--expert-cache"
+      "auto"
+      "--vram-reserve-mib"
+      "512"
       "--max-context"
       "204800"
       "--kv"
-      "fp4"
+      "q4_0"
+      "--kv-grow"
+      "--ram-keep-gib"
+      "4"
+      "--spec"
+      "2"
       "--prefill"
       "auto"
-      "--mtp"
-      "0"
+      "--vision"
     ];
   });
 in
@@ -150,11 +173,12 @@ in
     };
   };
 
-  # On-demand Strata MoE inference server (Qwen3.6-35B-A3B sharing Koharu's GGUF).
+  # On-demand Strata MoE inference server (Qwen4-35B-A3B Heretic v2 UD-IQ4_XS).
+  # Shared by Open WebUI (:8080) and Koharu's OpenAI-compatible custom endpoint (:8081/v1).
   # Start manually alongside Open WebUI when needed:
   #   sudo systemctl start strata open-webui
   systemd.services.strata = {
-    description = "Strata local LLM server (Qwen3.6-35B-A3B)";
+    description = "Strata local LLM server (Qwen4-35B-A3B Heretic v2)";
     after = [ "network.target" ];
     wantedBy = lib.mkForce [ ];
     serviceConfig = {
@@ -164,17 +188,14 @@ in
       StateDirectory = "strata";
       WorkingDirectory = "/var/lib/strata";
       Environment = [ "LD_LIBRARY_PATH=/run/opengl-driver/lib" ];
-      ExecStartPre = pkgs.writeShellScript "strata-prepare-tokenizer" ''
+      ExecStartPre = pkgs.writeShellScript "strata-check-qwen4" ''
         set -euo pipefail
-        if [ ! -f "${strataModelPath}" ]; then
-          echo "strata: GGUF not found at ${strataModelPath}" >&2
-          exit 1
-        fi
-        if [ ! -f /var/lib/strata/tokenizer/vocab.json ]; then
-          ${strata-control}/bin/strata-extract-tokenizer \
-            --gguf "${strataModelPath}" \
-            --out /var/lib/strata
-        fi
+        for f in "${strataTrunkPath}" "${strataPlePath}" "${strataMmprojPath}" "${strataProfilePath}" "${strataPackDir}/native_experts.txt" "${strataPackDir}/tokenizer/vocab.json"; do
+          if [ ! -f "$f" ]; then
+            echo "strata: required Qwen4 file not found at $f" >&2
+            exit 1
+          fi
+        done
       '';
       ExecStart = "${strata-control}/bin/strata-server --engine strata --config ${strataConfig} --host 127.0.0.1 --port 8081 --no-api-key";
       Restart = "on-failure";
@@ -183,7 +204,7 @@ in
   };
 
   environment.systemPackages = [
-    strata-engine
+    strata-q4-lite
     strata-control
   ];
 

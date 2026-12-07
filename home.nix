@@ -20,58 +20,6 @@ let
     "greenclip.toml" = "greenclip.toml";
   };
 
-  matugenfox-src = pkgs.fetchFromGitHub {
-    owner = "Ubaidullah-Web-Dev";
-    repo = "MatugenFox";
-    rev = "1eb7365ff03c859a5be18f422e2b630e4a248ab9";
-    hash = "sha256-+sDvETSmJLrLNY6jnHNpUeScC+H3Brbhc+DE2lJn1cM=";
-  };
-
-  matugenfox-native = pkgs.stdenv.mkDerivation {
-    pname = "matugenfox-native";
-    version = "unstable-2026-07-28";
-    src = matugenfox-src;
-    dontBuild = true;
-    installPhase = ''
-      mkdir -p $out/bin $out/share/matugenfox/websites $out/lib/mozilla/native-messaging-hosts
-
-      cp matugenfox_host.py $out/share/matugenfox/matugenfox_host.py
-      substituteInPlace $out/share/matugenfox/matugenfox_host.py \
-        --replace-fail \
-          "(\"Firefox\",   os.path.join(home, '.mozilla', 'firefox'))," \
-          "(\"Firefox (XDG)\", os.path.join(home, '.config', 'mozilla', 'firefox')), (\"Firefox\", os.path.join(home, '.mozilla', 'firefox')),"
-      cp "Website Templates/"*.css $out/share/matugenfox/websites/
-
-      printf '#!%s\nexec %s/bin/python3 %s/share/matugenfox/matugenfox_host.py "$@"\n' \
-        "${pkgs.runtimeShell}" "${pkgs.python3}" "$out" > $out/bin/matugenfox-host
-      chmod +x $out/bin/matugenfox-host
-
-      cat > $out/lib/mozilla/native-messaging-hosts/matugenfox.json <<EOF
-      {
-        "name": "matugenfox",
-        "description": "MatugenFox native messaging host for dynamic Material You Firefox theming",
-        "path": "$out/bin/matugenfox-host",
-        "type": "stdio",
-        "allowed_extensions": [ "matugenfox@ubaid.com" ]
-      }
-      EOF
-    '';
-  };
-
-  matugen-chrome-native = pkgs.stdenvNoCC.mkDerivation {
-    pname = "matugen-chrome-native";
-    version = "1.0.0";
-    src = ./config/chrome/matugen-host;
-    dontBuild = true;
-    installPhase = ''
-      mkdir -p $out/bin $out/share/matugen-chrome
-      cp matugen_chrome_host.py $out/share/matugen-chrome/matugen_chrome_host.py
-      printf '#!%s\nexec %s/bin/python3 %s/share/matugen-chrome/matugen_chrome_host.py "$@"\n' \
-        "${pkgs.runtimeShell}" "${pkgs.python3}" "$out" > $out/bin/matugen-chrome-host
-      chmod +x $out/bin/matugen-chrome-host
-    '';
-  };
-
   material-theme-steam = pkgs.stdenvNoCC.mkDerivation {
     pname = "steam-material-theme";
     version = "1.5.22";
@@ -92,11 +40,9 @@ let
 in
   {
     imports = [
-      inputs.wnpcli.homeManagerModules.wnpcli
       ./scripts/notify.nix
       ./modules/_legacy/neovim.nix
       ./modules/_legacy/koharu.nix
-      ./modules/_legacy/browse.nix
       ./modules/_legacy/t3code.nix
     ];
   programs.zsh = {
@@ -135,10 +81,6 @@ in
       l = "ls -CF --color=auto";
       grep = "grep --color=auto";
       diff = "diff --color=auto";
-      # tool for calling the version of firefox that can be remotely controlled by ai agents
-      firefox-mcp = "firefox --marionette --remote-debugging-port";
-      # tool for launching a dedicated Chrome profile that agy / browse (--auto-connect) can attach to
-      chrome-debug = "google-chrome --remote-debugging-port=9222 --remote-allow-origins=chrome-extension://eehocofokmabjeilfekfljabopnoakch --user-data-dir=\"$HOME/.config/google-chrome-debug\"";
     };
 
     initContent = ''
@@ -214,7 +156,6 @@ in
     rofi
     haskellPackages.greenclip
     imagemagick
-    google-chrome
     # required for pcmanfm-qt
     (symlinkJoin {
       name = "pcmanfm-qt";
@@ -241,8 +182,6 @@ in
     xsettingsd
     glib
     gsettings-desktop-schemas
-    firefox-devtools-mcp
-    playerctl
   ];
 
   home.sessionVariables = {
@@ -329,15 +268,6 @@ services.udiskie = {
       icon_theme = "Papirus-Dark";
       standard_dialogs = "gtk3";
     };
-  };
-
-  # Track active MPRIS media player (Firefox, mpv, etc.) for playerctl
-  services.playerctld.enable = true;
-
-  # WebNowPlaying CLI daemon (bridges Firefox WebNowPlaying extension for Loop/Shuffle)
-  programs.wnpcli = {
-    enable = true;
-    service.enable = true;
   };
 
   # Broadcast GTK & icon theme to running X11 apps via xsettings
@@ -465,75 +395,14 @@ services.udiskie = {
     recursive = true;
   };
 
-  # Declarative Matugen Chrome MV3 extension (load unpacked from ~/.local/share/matugen-chrome)
-  xdg.dataFile."matugen-chrome".source = create_symlink "${dotfiles}/chrome/matugen-extension";
-
   # symlink ~/.config to ~/nixos-dotfiles/config/, plus dynamic Yazi, Bat & Firefox M3 themes
   xdg.configFile = (builtins.mapAttrs (name: subpath: {
     source = create_symlink "${dotfiles}/${subpath}";
   }) configs) // {
     "yazi/theme.toml".source = create_symlink "${config.home.homeDirectory}/.cache/matugen/yazi-theme.toml";
     "bat/themes/Matugen.tmTheme".source = create_symlink "${config.home.homeDirectory}/.cache/matugen/bat.tmTheme";
-    "mozilla/firefox/wkv3fy19.default/chrome/userChrome.css".source = create_symlink "${dotfiles}/firefox/userChrome.css";
-    "mozilla/firefox/wkv3fy19.default/chrome/userContent.css".source = create_symlink "${dotfiles}/firefox/userContent.css";
-    "mozilla/firefox/wkv3fy19.default/chrome/matugen-colors.css".source = create_symlink "${config.home.homeDirectory}/.config/matugen/generated/firefox_websites.css";
-    "google-chrome/NativeMessagingHosts/matugen_chrome.json".text = builtins.toJSON {
-      name = "matugen_chrome";
-      description = "Matugen Chrome native messaging host for live Material You website theming";
-      path = "${matugen-chrome-native}/bin/matugen-chrome-host";
-      type = "stdio";
-      allowed_origins = [ "chrome-extension://cdpnbdmddbapmakcheeonlehdmgjnpop/" ];
-    };
   };
 
- programs.firefox = {
-  enable = true;
-  nativeMessagingHosts = [ matugenfox-native ];
-
-  policies = {
-    Preferences = {
-      "toolkit.legacyUserProfileCustomizations.stylesheets" = {
-        Value = true;
-        Status = "default";
-      };
-      "svg.context-properties.content.enabled" = {
-        Value = true;
-        Status = "default";
-      };
-      "media.hardwaremediakeys.enabled" = {
-        Value = true;
-        Status = "default";
-      };
-    };
-    ExtensionSettings = {
-      # keep your existing extensions
-      "uBlock0@raymondhill.net" = {
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi";
-        installation_mode = "force_installed";
-      };
-      "addon@darkreader.org" = {
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/addon@darkreader.org/latest.xpi";
-        installation_mode = "force_installed";
-      };
-      "matugenfox@ubaid.com" = {
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/matugenfox/latest.xpi";
-        installation_mode = "force_installed";
-      };
-      "{64b2c525-24ed-4c05-aed1-95ff9e6cef70}" = {
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/webnowplaying/latest.xpi";
-        installation_mode = "force_installed";
-      };
-      "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" = {
-        install_url = "https://addons.mozilla.org/firefox/downloads/latest/violentmonkey/latest.xpi";
-        installation_mode = "force_installed";
-      };
-      "pywalfox@frewacom.org" = {
-        installation_mode = "blocked";
-      };
-    };
-  };
-  };   
-  
   # automatic git signing
   services.ssh-agent.enable = true;
 

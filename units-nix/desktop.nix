@@ -1,38 +1,6 @@
 { config, lib, pkgs, ... }:
 
 let
-  # Focus Firefox across oxwm tags when a Firefox notification is clicked
-  oxwm-focus-firefox = pkgs.writeShellApplication {
-    name = "oxwm-focus-firefox";
-    runtimeInputs = with pkgs; [ xdotool xprop gawk coreutils ];
-    text = ''
-      ff_win=$(xdotool search --class "firefox" 2>/dev/null | head -n 1 || true)
-      if [ -z "$ff_win" ]; then
-        ff_win=$(xdotool search --class "Navigator" 2>/dev/null | head -n 1 || true)
-      fi
-      [ -n "$ff_win" ] || exit 0
-
-      # oxwm hides windows on inactive tags off-screen (X < 0); switch to tag 1 if hidden
-      X=0
-      eval "$(xdotool getwindowgeometry --shell "$ff_win" 2>/dev/null || true)"
-      if [ "''${X:-0}" -lt 0 ]; then
-        xdotool key --clearmodifiers super+1 2>/dev/null || true
-        sleep 0.05
-      fi
-
-      # Focus Firefox if another window on the tag currently has focus
-      active_hex=$(xprop -root _NET_ACTIVE_WINDOW 2>/dev/null | awk '{print $NF}' || true)
-      active_dec=0
-      if [[ "$active_hex" =~ ^0x[0-9a-fA-F]+$ ]]; then
-        active_dec=$(( active_hex ))
-      fi
-      if [ "$active_dec" != "$ff_win" ]; then
-        xdotool windowactivate "$ff_win" 2>/dev/null || true
-        xdotool windowfocus "$ff_win" 2>/dev/null || true
-      fi
-    '';
-  };
-
   # Crisp chime for terminal (st / AGY CLI) notifications (mpv allows >100% gain over background audio)
   dunst-terminal-chime = pkgs.writeShellApplication {
     name = "dunst-terminal-chime";
@@ -185,40 +153,8 @@ in
   };
 
   environment.sessionVariables = {
-    MOZ_X11_EGL = "1";                 # Critical for good X11 performance + VA-API
-    MOZ_ENABLE_WAYLAND = "0";          # Force X11 path under OXWM
     LIBVA_DRIVER_NAME = "iHD";         # Explicit Mesa VA-API driver
     QT_QPA_PLATFORMTHEME = "qt5ct";    # Qt5 & Qt6 apps follow qt5ct/qt6ct Material You palette
-  };
-
-  # Shared cache for Matugen Google Chrome managed policy (BrowserThemeColor)
-  # Exposing /var/cache/matugen-chrome directly as /etc/opt/chrome/policies/managed
-  # lets Chrome's inotify watcher live-reload BrowserThemeColor on every themeswitch.
-  systemd.tmpfiles.rules = [
-    "d /var/cache/matugen-chrome 0755 smalldog users -"
-  ];
-
-  environment.etc."opt/chrome/policies/managed".source = "/var/cache/matugen-chrome";
-
-  system.activationScripts.chrome-matugen-init.text = ''
-    mkdir -p /var/cache/matugen-chrome
-    if [ -f /home/smalldog/.cache/matugen/chrome-policy.json ]; then
-      cp -f /home/smalldog/.cache/matugen/chrome-policy.json /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
-    elif [ ! -f /var/cache/matugen-chrome/matugen.json ]; then
-      printf '{}\n' > /var/cache/matugen-chrome/matugen.json
-    fi
-    chmod 755 /var/cache/matugen-chrome
-    chmod 644 /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
-    chown -R smalldog:users /var/cache/matugen-chrome 2>/dev/null || true
-  '';
-
-  # Firefox 137 removed media.ffmpeg.vaapi.enabled; these are the current
-  # equivalents for hardware decoding on X11.
-  programs.firefox.preferences = {
-    "media.hardware-video-decoding.force-enabled" = true;
-    "gfx.x11-egl.force-enabled"                   = true;
-    "widget.dmabuf.force-enabled"                 = true;
-    "media.av1.enabled"                           = true;
   };
 
   fonts.packages = with pkgs; [
@@ -243,7 +179,6 @@ in
     maim
     # required for notifications
     dunstPatched
-    oxwm-focus-firefox
     dunst-terminal-chime
     libnotify
     # required for pcmanfm-qt

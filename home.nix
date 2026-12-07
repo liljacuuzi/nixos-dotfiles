@@ -3,21 +3,13 @@ let
   dotfiles = "${config.home.homeDirectory}/nixos-dotfiles/config";
   create_symlink = path: config.lib.file.mkOutOfStoreSymlink path;
   configs = {
-    awesome = "awesome";
-    rofi = "rofi";
     pcmanfm-qt = "pcmanfm-qt";
     nvim = "nvim";
-    picom = "picom";
-    oxwm = "oxwm";
-    dunst = "dunst";
     "bat/config" = "bat/config";
-    "yazi/keymap.toml" = "yazi/keymap.toml";
-    "yazi/yazi.toml" = "yazi/yazi.toml";
     matugen = "matugen";
     dusky_sites = "dusky_sites";
     "gtk-3.0" = "gtk-3.0";
     "gtk-4.0" = "gtk-4.0";
-    "greenclip.toml" = "greenclip.toml";
   };
 
   material-theme-steam = pkgs.stdenvNoCC.mkDerivation {
@@ -40,7 +32,6 @@ let
 in
   {
     imports = [
-      ./scripts/notify.nix
       ./modules/_legacy/neovim.nix
       ./modules/_legacy/koharu.nix
       ./modules/_legacy/t3code.nix
@@ -72,7 +63,6 @@ in
 
       # Matugen theme switch shortcut
       themeswitch = "$HOME/nixos-dotfiles/scripts/theme-switch.sh";
-      yazi = "$HOME/nixos-dotfiles/scripts/yazi-matugen.sh";
 
       # Colorized shell output
       ls = "ls --color=auto";
@@ -151,11 +141,7 @@ in
 
   home.packages = with pkgs; [
     bat
-    rofi-power-menu
     localsend
-    rofi
-    haskellPackages.greenclip
-    imagemagick
     # required for pcmanfm-qt
     (symlinkJoin {
       name = "pcmanfm-qt";
@@ -178,10 +164,7 @@ in
     # antigravity-cli
     inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
     matugen
-    xdotool
     xsettingsd
-    glib
-    gsettings-desktop-schemas
   ];
 
   home.sessionVariables = {
@@ -274,24 +257,6 @@ services.udiskie = {
   services.xsettingsd = {
     enable = true;
     settings = { };
-  };
-
-  # X11 clipboard history daemon for Rofi clipboard applet
-  systemd.user.services.greenclip = {
-    Unit = {
-      Description = "Greenclip X11 clipboard manager daemon";
-      After = [ "graphical-session.target" ];
-      PartOf = [ "graphical-session.target" ];
-    };
-    Service = {
-      Type = "simple";
-      ExecStart = "${pkgs.haskellPackages.greenclip}/bin/greenclip daemon";
-      Restart = "on-failure";
-      RestartSec = "3s";
-    };
-    Install = {
-      WantedBy = [ "graphical-session.target" ];
-    };
   };
 
   systemd.user.services.xsettingsd.Service.ExecStart = lib.mkForce "${pkgs.xsettingsd}/bin/xsettingsd -c %h/.config/xsettingsd/xsettingsd.conf";
@@ -399,7 +364,6 @@ services.udiskie = {
   xdg.configFile = (builtins.mapAttrs (name: subpath: {
     source = create_symlink "${dotfiles}/${subpath}";
   }) configs) // {
-    "yazi/theme.toml".source = create_symlink "${config.home.homeDirectory}/.cache/matugen/yazi-theme.toml";
     "bat/themes/Matugen.tmTheme".source = create_symlink "${config.home.homeDirectory}/.cache/matugen/bat.tmTheme";
   };
 

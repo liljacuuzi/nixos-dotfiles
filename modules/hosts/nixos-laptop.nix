@@ -7,10 +7,6 @@
       # Overlays (CachyOS pinned kernel + XLibre stripDamagePatch workaround)
       config.flake.modules.nixos.overlays
 
-      # XLibre modules
-      inputs.xlibre-overlay.nixosModules.overlay-xlibre-xserver
-      inputs.xlibre-overlay.nixosModules.overlay-all-xlibre-drivers
-
       # Include the results of the hardware scan.
       ./_hardware-configuration.nix
 
@@ -24,6 +20,7 @@
       config.flake.modules.nixos.power
       config.flake.modules.nixos.session
       config.flake.modules.nixos.browsers
+      config.flake.modules.nixos.desktop
 
       # Flatpak support
       inputs.nix-flatpak.nixosModules.nix-flatpak
@@ -43,6 +40,7 @@
             config.flake.modules.homeManager.hardware
             config.flake.modules.homeManager.power
             config.flake.modules.homeManager.browsers
+            config.flake.modules.homeManager.desktop
           ];
         };
       }

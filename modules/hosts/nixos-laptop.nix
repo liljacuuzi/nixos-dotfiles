@@ -11,7 +11,15 @@
       inputs.xlibre-overlay.nixosModules.overlay-xlibre-xserver
       inputs.xlibre-overlay.nixosModules.overlay-all-xlibre-drivers
 
+      # Include the results of the hardware scan.
+      ./_hardware-configuration.nix
+
       ../../configuration.nix
+
+      # Dendritic feature modules
+      config.flake.modules.nixos.core
+      config.flake.modules.nixos.boot
+      config.flake.modules.nixos.graphics
 
       # Flatpak support
       inputs.nix-flatpak.nixosModules.nix-flatpak
@@ -26,6 +34,8 @@
           users.smalldog.imports = [
             ../../home.nix
             config.flake.modules.homeManager.suckless
+            config.flake.modules.homeManager.core
+            config.flake.modules.homeManager.graphics
           ];
         };
       }

@@ -46,7 +46,7 @@ let
       t3code-cli
       pkgs.opencode
     ];
-    text = builtins.readFile ../scripts/qwen-task.sh;
+    text = builtins.readFile ../../scripts/qwen-task.sh;
   };
 in
 {
@@ -59,7 +59,7 @@ in
   # Global Antigravity skill teaching Neon High to delegate plan tasks sequentially
   # to fresh local Qwen4 threads in T3 Code via `qwen-task`.
   home.file.".gemini/config/skills/qwen-executor/SKILL.md".source =
-    ../config/antigravity/skills/qwen-executor/SKILL.md;
+    ../../config/antigravity/skills/qwen-executor/SKILL.md;
 
   # Declarative OpenCode configuration wiring local Strata (Qwen4-35B-A3B Heretic v2, 200K context).
   # OpenRouter is configured imperatively via `opencode auth login` (saved in ~/.local/share/opencode/auth.json)

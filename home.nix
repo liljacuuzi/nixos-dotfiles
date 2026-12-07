@@ -6,11 +6,9 @@ let
     awesome = "awesome";
     rofi = "rofi";
     pcmanfm-qt = "pcmanfm-qt";
-    alacritty = "alacritty";
     nvim = "nvim";
     picom = "picom";
     oxwm = "oxwm";
-    st = "st";
     dunst = "dunst";
     btop = "btop";
     "bat/config" = "bat/config";
@@ -97,11 +95,10 @@ in
     imports = [
       inputs.wnpcli.homeManagerModules.wnpcli
       ./scripts/notify.nix
-      ./modules/neovim.nix
-      ./modules/suckless.nix
-      ./modules/koharu.nix
-      ./modules/browse.nix
-      ./modules/t3code.nix
+      ./modules/_legacy/neovim.nix
+      ./modules/_legacy/koharu.nix
+      ./modules/_legacy/browse.nix
+      ./modules/_legacy/t3code.nix
     ];
   home.username = "smalldog";
   home.homeDirectory = "/home/smalldog";

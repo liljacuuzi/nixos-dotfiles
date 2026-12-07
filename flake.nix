@@ -37,84 +37,12 @@
       url = "github:keifufu/WebNowPlaying-CLI";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    flake-parts.url = "github:hercules-ci/flake-parts";
+
+    import-tree.url = "github:vic/import-tree";
   };
 
-  outputs = { self, nixpkgs, home-manager, nix-flatpak, xlibre-overlay, nix-cachyos-kernel, antigravity-nix, silentSDDM, qylock, ... }@inputs:
-  let
-    system = "x86_64-linux";
-    pkgs = import nixpkgs { 
-      inherit system;
-      config.allowUnfree = true;
-    };
-  in
-  {
-    devShells.${system}.suckless = pkgs.mkShell {
-      packages = with pkgs; [
-        pkg-config
-        libX11
-        libXft
-        libXinerama
-        fontconfig
-        freetype
-        harfbuzz
-        imlib2
-        libXrender
-        gcc
-        gnumake
-      ];
-    };
-
-    nixosConfigurations.nixos-laptop = nixpkgs.lib.nixosSystem {
-      inherit system;
-      specialArgs = { inherit inputs; };
-      modules = [
-        # Overlays
-        ({ lib, ... }: {
-          nixpkgs.overlays = lib.mkBefore [
-            nix-cachyos-kernel.overlays.pinned
-            # Workaround: nixpkgs 26.11 added an X.Org-only patch inherited by xlibre-overlay
-            (_final: prev:
-              let
-                stripDamagePatch = drv: drv.overrideAttrs (old: {
-                  patches = builtins.filter
-                    (p: !(lib.hasSuffix "revert-damage-unlink-abi-break.patch" (toString p)))
-                    (old.patches or [ ]);
-                });
-              in
-              (lib.optionalAttrs (prev ? xorg-server) {
-                xorg-server = stripDamagePatch prev.xorg-server;
-              })
-              // (lib.optionalAttrs (prev ? xorg && prev.xorg ? xorgserver) {
-                xorg =
-                  if prev.xorg ? overrideScope then
-                    prev.xorg.overrideScope (_: prevXorg: {
-                      xorgserver = stripDamagePatch prevXorg.xorgserver;
-                    })
-                  else
-                    prev.xorg // { xorgserver = stripDamagePatch prev.xorg.xorgserver; };
-              })
-            )
-          ];
-        })
-
-        # XLibre modules
-        xlibre-overlay.nixosModules.overlay-xlibre-xserver
-        xlibre-overlay.nixosModules.overlay-all-xlibre-drivers
-
-        ./configuration.nix
-
-        # Flatpak support
-        nix-flatpak.nixosModules.nix-flatpak
-
-        home-manager.nixosModules.home-manager
-        {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.extraSpecialArgs = { inherit inputs; };
-          home-manager.users.smalldog = import ./home.nix;
-          home-manager.backupFileExtension = "backup";
-        }
-      ];
-    };
-  };
+  outputs = inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
 }

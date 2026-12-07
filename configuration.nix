@@ -7,7 +7,7 @@
 {
   imports = [
     # Include the results of the hardware scan.
-    ./hardware-configuration.nix
+    ./modules/hosts/_hardware-configuration.nix
     # Categorized system modules
     ./units-nix
   ];
@@ -81,7 +81,7 @@
   };
 
   # Base CLI utilities that don't belong to a single feature module
-  # (Neovim is provided declaratively with plugins via modules/neovim.nix)
+  # (Neovim is provided declaratively with plugins via modules/_legacy/neovim.nix)
   environment.systemPackages = with pkgs; [
     vim
     wget

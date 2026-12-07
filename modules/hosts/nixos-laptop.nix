@@ -23,6 +23,8 @@
       config.flake.modules.nixos.desktop
       config.flake.modules.nixos.theming
       config.flake.modules.nixos.gaming
+      config.flake.modules.nixos.networking
+      config.flake.modules.nixos.shell
 
       inputs.home-manager.nixosModules.home-manager
       {
@@ -42,6 +44,8 @@
             config.flake.modules.homeManager.desktop
             config.flake.modules.homeManager.theming
             config.flake.modules.homeManager.gaming
+            config.flake.modules.homeManager.networking
+            config.flake.modules.homeManager.shell
           ];
         };
       }

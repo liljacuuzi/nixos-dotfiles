@@ -1,0 +1,102 @@
+# Standalone Noctalia template config for `noctalia theme -c` CLI runs
+# (used by scripts/theme-switch.sh in oxwm and by the isolated test suite).
+# Mirrored into programs.noctalia.settings.theme.templates in modules/features/noctalia.nix.
+# Relative input_path values resolve from this file's directory (config/noctalia/).
+
+[config]
+
+# Blended semantic ANSI hues for terminal & shell programs
+[config.custom_colors]
+red     = { color = "#e06c75", blend = true }
+green   = { color = "#98c379", blend = true }
+yellow  = { color = "#e5c07b", blend = true }
+blue    = { color = "#61afef", blend = true }
+magenta = { color = "#c678dd", blend = true }
+cyan    = { color = "#56b6c2", blend = true }
+
+# ----------------------------------------------------------------------------
+# Regular Material You templates: Shell & Terminal Programs
+# ----------------------------------------------------------------------------
+[templates.xresources]
+input_path = "templates/colors.Xresources"
+output_path = "~/.cache/matugen/colors.Xresources"
+
+[templates.sequences]
+input_path = "templates/sequences"
+output_path = "~/.cache/matugen/sequences"
+
+[templates.neovim]
+input_path = "templates/nvim-colors.json"
+output_path = "~/.cache/matugen/nvim-colors.json"
+
+[templates.neovim_term]
+input_path = "templates/colors-nvim-term.lua"
+output_path = "~/.cache/matugen/colors-nvim-term.lua"
+
+[templates.yazi]
+input_path = "templates/yazi-theme.toml"
+output_path = "~/.cache/matugen/yazi-theme.toml"
+
+[templates.fzf]
+input_path = "templates/fzf-colors.sh"
+output_path = "~/.cache/matugen/fzf-colors.sh"
+
+[templates.bat]
+input_path = "templates/matugen-bat.tmTheme"
+output_path = "~/.cache/matugen/bat.tmTheme"
+
+[templates.tmux]
+input_path = "templates/tmux-colors.conf"
+output_path = "~/.cache/matugen/tmux-colors.conf"
+
+[templates.qylock]
+input_path = "templates/qylock-colors.json"
+output_path = "~/.cache/matugen/qylock-colors.json"
+
+# ----------------------------------------------------------------------------
+# Material You templates (SilentSDDM, dunst, rofi, oxwm, Firefox, Obsidian,
+# Anki, PCManFM-Qt, Steam Millennium, Chrome policy)
+# ----------------------------------------------------------------------------
+[templates.sddm]
+input_path = "templates/silent.conf"
+output_path = "~/.cache/matugen/silent.conf"
+
+[templates.dunst]
+input_path = "templates/dunstrc"
+output_path = "~/.cache/matugen/dunstrc"
+
+[templates.rofi]
+input_path = "templates/rofi-colors.rasi"
+output_path = "~/.cache/matugen/rofi-colors.rasi"
+
+[templates.oxwm]
+input_path = "templates/colors.lua"
+output_path = "~/.cache/matugen/colors.lua"
+
+[templates.firefox]
+input_path = "templates/firefox_websites.css"
+output_path = "~/.config/matugen/generated/firefox_websites.css"
+
+[templates.Obsidian]
+input_path = "templates/obsidian-minimal-matugen-colors.css"
+output_path = "/home/smalldog/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css"
+
+[templates.anki_qt]
+input_path = "templates/anki-qt.qss"
+output_path = "~/.cache/matugen/anki-qt.qss"
+
+[templates.anki_webview]
+input_path = "templates/anki-webview.css"
+output_path = "~/.cache/matugen/anki-webview.css"
+
+[templates.pcmanfm_qt]
+input_path = "templates/pcmanfm-qt.qss"
+output_path = "~/.cache/matugen/pcmanfm-qt.qss"
+
+[templates.steam_millennium]
+input_path = "templates/steam-millennium.css"
+output_path = "~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css"
+
+[templates.chrome]
+input_path = "templates/chrome-policy.json"
+output_path = "~/.cache/matugen/chrome-policy.json"

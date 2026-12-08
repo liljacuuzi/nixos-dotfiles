@@ -210,6 +210,20 @@
 
     home.packages = [ browse pkgs.google-chrome pkgs.firefox-devtools-mcp pkgs.playerctl ];
 
+    home.sessionVariables.BROWSER = "firefox";
+
+    # Set Firefox as the default browser (merged automatically with theming.nix's xdg.mimeApps)
+    xdg.mimeApps = {
+      enable = true;
+      defaultApplications = {
+        "text/html" = [ "firefox.desktop" ];
+        "x-scheme-handler/http" = [ "firefox.desktop" ];
+        "x-scheme-handler/https" = [ "firefox.desktop" ];
+        "x-scheme-handler/about" = [ "firefox.desktop" ];
+        "x-scheme-handler/unknown" = [ "firefox.desktop" ];
+      };
+    };
+
     # Track active MPRIS media player (Firefox, mpv, etc.) for playerctl
     services.playerctld.enable = true;
 

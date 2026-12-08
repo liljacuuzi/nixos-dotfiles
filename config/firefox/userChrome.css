@@ -5,6 +5,28 @@
  * by MatugenFox via browser.theme.update()) combined with CSS color-mix() so
  * all colors update LIVE on `themeswitch` with zero Firefox restarts.
  *
+ * Firefox 161 variable pipeline (LightweightThemeConsumer):
+ *   MatugenFox browser.theme.update({colors}) -> inline styles on :root:
+ *     frame                      -> --lwt-accent-color            (background)
+ *     frame_inactive             -> --lwt-accent-color-inactive
+ *     tab_background_text        -> --lwt-text-color              (on_background)
+ *     toolbar                    -> --toolbar-background-color    (surface)
+ *     toolbar_text               -> --toolbar-text-color          (on_surface)
+ *     toolbar_field              -> --toolbar-field-background-color (surface_container)
+ *     toolbar_field_text         -> --toolbar-field-text-color
+ *     toolbar_field_border       -> --toolbar-field-border-color
+ *     toolbar_field_focus        -> --toolbar-field-background-color-focus
+ *     toolbar_field_border_focus -> --toolbar-field-border-color-focus (primary)
+ *     toolbar_field_highlight    -> --lwt-toolbar-field-highlight      (primary)
+ *     toolbar_field_highlight_text -> --lwt-toolbar-field-highlight-text (background)
+ *     popup                      -> --panel-background-color      (surface)
+ *     popup_text                 -> --panel-text-color            (on_surface)
+ *     popup_border               -> --panel-border-color          (surface_container)
+ *     tab_selected               -> --tab-background-color-selected
+ *     tab_text                   -> --tab-text-color-selected
+ *     tab_line                   -> --lwt-tab-line-color          (primary)
+ *     icons                      -> --toolbarbutton-icon-fill
+ *
  * Design choices:
  *   - Floating M3 pill tabs
  *   - Pill-shaped URL bar with Material You primary focus ring
@@ -15,7 +37,7 @@
 :root {
   /* Live Material You tokens derived from MatugenFox theme variables */
   --m3-bg: var(--lwt-accent-color, #111318);
-  --m3-surface: var(--toolbar-bgcolor, #14171f);
+  --m3-surface: var(--toolbar-background-color, #14171f);
   --m3-surface-container: var(--toolbar-field-background-color, #1e222d);
   --m3-surface-container-high: color-mix(
     in srgb,
@@ -27,10 +49,10 @@
     var(--m3-surface-container) 82%,
     var(--m3-primary) 18%
   );
-  --m3-on-surface: var(--toolbar-color, var(--lwt-text-color, #e3e2e6));
+  --m3-on-surface: var(--toolbar-text-color, var(--lwt-text-color, #e3e2e6));
   --m3-on-surface-variant: color-mix(in srgb, var(--m3-on-surface) 72%, transparent);
-  --m3-primary: var(--toolbar-field-focus-border-color, var(--tab-line-color, #a8c7fa));
-  --m3-on-primary: var(--autocomplete-popup-highlight-color, var(--lwt-accent-color, #111318));
+  --m3-primary: var(--lwt-tab-line-color, var(--toolbar-field-border-color-focus, #a8c7fa));
+  --m3-on-primary: var(--lwt-toolbar-field-highlight-text, var(--lwt-accent-color, #111318));
   --m3-primary-container: color-mix(
     in srgb,
     var(--m3-surface-container) 76%,
@@ -50,7 +72,7 @@
   --tab-border-radius: var(--m3-radius-pill) !important;
   --toolbarbutton-border-radius: var(--m3-radius-pill) !important;
   --urlbar-icon-border-radius: var(--m3-radius-pill) !important;
-  --arrowpanel-border-radius: var(--m3-radius-lg) !important;
+  --panel-border-radius: var(--m3-radius-lg) !important;
   --focus-outline-color: var(--m3-primary) !important;
   --tab-min-height: 34px !important;
 }
@@ -187,6 +209,15 @@ toolbarbutton.bookmark-item:hover {
     0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
 
+/* URL bar autocomplete dropdown (#PopupAutoComplete is a panel) */
+#PopupAutoComplete {
+  --panel-background-color: var(--m3-surface-container-high) !important;
+  --panel-text-color: var(--m3-on-surface) !important;
+  --panel-border-color: var(--m3-outline-variant) !important;
+  --panel-border-radius: var(--m3-radius-xl) !important;
+  --panel-box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+
 .urlbarView-row {
   border-radius: var(--m3-radius-md) !important;
   margin-inline: 6px !important;
@@ -213,19 +244,19 @@ toolbarbutton.bookmark-item:hover {
 
 /* ============================================================================
  * 3. Right-Click Context Menus & Native Menus (Material You M3 Card)
- * ============================================================================ */
+ * ============================================================================
+ * FF161 menupopup::part(content) consumes --panel-background-color,
+ * --panel-text-color, --panel-border-color, --panel-border-radius,
+ * --panel-padding and --panel-box-shadow (see global/popup.css).
+ */
 
 menupopup {
-  --panel-background: var(--m3-surface-container-high) !important;
-  --panel-color: var(--m3-on-surface) !important;
+  --panel-background-color: var(--m3-surface-container-high) !important;
+  --panel-text-color: var(--m3-on-surface) !important;
   --panel-border-color: var(--m3-outline-variant) !important;
   --panel-border-radius: var(--m3-radius-lg) !important;
   --panel-padding: 6px !important;
-  --panel-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
-  --menuitem-hover-background-color: var(--m3-primary) !important;
-  --menu-background-color: var(--m3-surface-container-high) !important;
-  --menu-color: var(--m3-on-surface) !important;
-  --menu-border-color: var(--m3-outline-variant) !important;
+  --panel-box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
 }
 
 menupopup::part(content) {
@@ -307,17 +338,26 @@ menupopup > menuseparator {
 
 /* ============================================================================
  * 4. App Menu, Extension Popups, Downloads & Arrow Panels
- * ============================================================================ */
+ * ============================================================================
+ * panel::part(content) consumes the same --panel-* tokens as menupopup;
+ * subviewbutton hover uses --button-*-menu-hover tokens (panelUI-shared.css).
+ */
 
 panel {
-  --panel-background: var(--m3-surface-container-high) !important;
-  --panel-color: var(--m3-on-surface) !important;
+  --panel-background-color: var(--m3-surface-container-high) !important;
+  --panel-text-color: var(--m3-on-surface) !important;
   --panel-border-color: var(--m3-outline-variant) !important;
   --panel-border-radius: var(--m3-radius-lg) !important;
-  --arrowpanel-background: var(--m3-surface-container-high) !important;
-  --arrowpanel-color: var(--m3-on-surface) !important;
-  --arrowpanel-border-color: var(--m3-outline-variant) !important;
-  --arrowpanel-border-radius: var(--m3-radius-lg) !important;
+  --panel-box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+  --button-background-color-menu-hover: var(--m3-primary) !important;
+  --button-text-color-menu-hover: var(--m3-on-primary) !important;
+  --button-background-color-menu-disabled: var(--m3-surface-container) !important;
+}
+
+panel::part(content) {
+  background-color: var(--m3-surface-container-high) !important;
+  color: var(--m3-on-surface) !important;
+  border: 1px solid var(--m3-outline-variant) !important;
 }
 
 .subviewbutton {

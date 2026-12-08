@@ -73,7 +73,7 @@
 
           templates = {
             enable_builtin_templates = true;
-            builtin_ids = [ "umbriel" "luciole" "gtk3" "gtk4" "qt" "alacritty" "btop" "foot" ];
+            builtin_ids = [ "umbriel" "luciole" "gtk3" "gtk4" "qt" "btop" "foot" ];
 
             # Blended semantic ANSI hues for terminal & shell programs
             # (mirrors [config.custom_colors] in config/noctalia/cli-templates.toml)

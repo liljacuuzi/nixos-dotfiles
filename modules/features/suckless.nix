@@ -15,10 +15,9 @@
         }))
       ];
 
-      # Symlink ~/.config/{st,alacritty} to the repo trees for instant edits
+      # Symlink ~/.config/st to the repo tree for instant edits
       xdg.configFile = {
         st.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/st";
-        alacritty.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/alacritty";
       };
     };
 

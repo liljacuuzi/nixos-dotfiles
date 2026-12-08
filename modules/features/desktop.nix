@@ -839,6 +839,11 @@ in
     "yazi/keymap.toml".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/yazi/keymap.toml";
     "yazi/yazi.toml".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/yazi/yazi.toml";
     "yazi/theme.toml".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.cache/matugen/yazi-theme.toml";
+    # foot: symlink ONLY foot.ini, so Noctalia's runtime theme at
+    # ~/.config/foot/themes/noctalia (written by its builtin foot template)
+    # stays a plain runtime file outside the git repo. The include= line in
+    # foot.ini matches apply.sh's expectation exactly, keeping it a no-op.
+    "foot/foot.ini".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/foot/foot.ini";
   };
 };
 }

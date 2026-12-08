@@ -202,11 +202,12 @@
 
         # Noctalia's builtin umbriel template writes ~/.config/umbriel/noctalia.toml
         # at runtime; loading it here declaratively keeps the template's apply.sh a
-        # clean no-op (the trailing relative entry mirrors what apply.sh appends,
-        # resolving against this config's directory).
+        # clean no-op (the relative entry mirrors what apply.sh writes, resolving
+        # against this config's directory; a duplicate absolute entry would trigger
+        # Umbriel's "include cycle or duplicate skipped" warning).
         include = {
           optional = {
-            files = [ "/home/smalldog/.config/umbriel/noctalia.toml" "noctalia.toml" ];
+            files = [ "noctalia.toml" ];
           };
         };
 
@@ -281,8 +282,9 @@
           "Mod+Q" = { action = "window-close"; repeat = false; };
           "Mod+Escape" = "session-quit";
           "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle"; allow_when_inhibited = true; repeat = false; };
-          "Mod+Y" = { action = "noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
-          "Mov+V" = { action = "noctalia msg panel-toggle clipboard"; repeat = false; };
+          "Mod+Y" = { action = "spawn noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
+          "Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard"; repeat = false; };
+          "Mod+W" = { action = "spawn noctalia msg panel-toggle wallpaper"; repeat = false; };
 
           # Media, volume, and brightness keys routed through Noctalia OSDs
           "XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up"; allow_when_locked = true; };
@@ -329,7 +331,7 @@
           "Mod+Period" = "window-consume-right";
           "Mod+Ctrl+Comma" = "window-consume-from-left";
           "Mod+Ctrl+Period" = "window-consume-from-right";
-          "Mod+W" = { action = "column-toggle-tabbed"; repeat = false; };
+          "Mod+Shift+W" = { action = "column-toggle-tabbed"; repeat = false; };
           "Mod+Alt+Right" = "column-focus-tab-next";
           "Mod+Alt+Left" = "column-focus-tab-previous";
           "Mod+WheelUp" = "window-focus-left";

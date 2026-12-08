@@ -180,6 +180,12 @@ assert_eq "" "$leftover" "s2_no_unresolved_tokens"
 # persists wallpaper/mode into the cache, writes the light gtk base, sets
 # prefer-dark-theme = 0, exits 0, and invokes no X11-only commands.
 # ==============================================================================
+# Snapshot the cumulative stub log: scenarios 1-2 legitimately log the
+# `noctalia theme` CLI's gtk-template gsettings probe (adw-gtk3 ships with the
+# host profile), so only entries appended BY scenario 3 prove the X11-only
+# reload path ran under Wayland.
+X11_LOG_PRE="$(cat "$X11_LOG")"
+
 rc=0
 out="$(WAYLAND_DISPLAY=wayland-0 NOCTALIA_THEME_MODE=light NOCTALIA_WALLPAPER_PATH="$WALLPAPER_B" bash "$THEME_RELOAD" 2>&1)" || rc=$?
 assert_eq "0" "$rc" "s3_reload_rc"
@@ -191,8 +197,9 @@ assert_contains "gtk-contained.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s3_gtk3_prefer_dark_0"
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s3_gtk4_prefer_dark_0"
 
-# X11-only reloads must NOT run when WAYLAND_DISPLAY is set
-assert_eq "" "$(cat "$X11_LOG")" "s3_no_x11_calls"
+# X11-only reloads must NOT run when WAYLAND_DISPLAY is set: scenario 3 must
+# append zero new stub invocations on top of the scenarios 1-2 baseline.
+assert_eq "$X11_LOG_PRE" "$(cat "$X11_LOG")" "s3_no_x11_calls"
 
 # ==============================================================================
 # Scenario 3b: theme-reload.sh with explicit flags (--mode/--wallpaper/--scheme)

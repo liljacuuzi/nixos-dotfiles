@@ -27,7 +27,26 @@ let
       }
 
       get_screen_brightness() {
-        local out curr pct
+        local out curr pct cur_val max_val
+
+        # Hardware path: intel_backlight sysfs when DPCD is enabled or under Wayland
+        if [ -e /sys/class/backlight/intel_backlight/max_brightness ] \
+          && { grep -q 'i915.enable_dpcd_backlight=' /proc/cmdline 2>/dev/null || [ -n "''${WAYLAND_DISPLAY:-}" ]; }; then
+          cur_val=$(cat /sys/class/backlight/intel_backlight/brightness 2>/dev/null || echo "")
+          max_val=$(cat /sys/class/backlight/intel_backlight/max_brightness 2>/dev/null || echo "")
+          if [ -n "$cur_val" ] && [ -n "$max_val" ] && [ "$max_val" -gt 0 ]; then
+            pct="$(awk -v b="$cur_val" -v m="$max_val" 'BEGIN {
+              p = int(b * 100 / m + 0.5)
+              if (p < 0) p = 0
+              if (p > 100) p = 100
+              if (p > 0 && p < 12) p = 12
+              print p
+            }')"
+            echo "$pct"
+            return
+          fi
+        fi
+
         out="$(DISPLAY="''${DISPLAY:-:0}" XAUTHORITY="''${XAUTHORITY:-/home/smalldog/.Xauthority}" \
           xrandr 2>/dev/null | awk '/eDP.*connected/ {print $1; exit}' || true)"
         out="''${out:-eDP-1}"

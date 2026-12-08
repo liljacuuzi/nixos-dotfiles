@@ -21,6 +21,9 @@
         # Intel i915 power saving features
         "i915.enable_fbc=1"
         "i915.enable_psr=1"
+        # Hardware eDP DPCD AUX OLED backlight control (intel_backlight sysfs device)
+        "i915.enable_dpcd_backlight=1"
+        "acpi_backlight=native"
 
         "intel_pstate=active"
 

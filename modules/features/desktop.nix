@@ -86,6 +86,8 @@ in
     backend = "glx";
   };
 
+  systemd.user.services.picom.unitConfig.ConditionEnvironment = "!WAYLAND_DISPLAY";
+
   systemd.user.services.picom.serviceConfig =
     let
       picomConfig = pkgs.writeText "picom.conf" ''
@@ -175,7 +177,7 @@ in
     picom
     oxwm
     feh
-    mpv
+    (mpv.override { scripts = [ mpvScripts.mpris ]; })
     # terminal file manager
     yazi
     ripdrag
@@ -194,6 +196,8 @@ in
     harfbuzz
     # manage app images (ankiengine)
     gearlever
+    # Terminal emulator for umbriel + noctalia
+    foot
   ];
 };
 
@@ -254,6 +258,7 @@ let
     name = "brightness-notify";
     runtimeInputs = with pkgs; [
       xrandr
+      brightnessctl
       gawk
       gnugrep
       coreutils
@@ -271,46 +276,73 @@ let
       fi
       echo "$now" > "$state"
 
-      # Find the connected eDP* output (handles eDP-1, eDP-1-1, eDP1, …)
-      output=$(xrandr 2>/dev/null | awk '/eDP.*connected/ {print $1; exit}')
-      if [ -z "$output" ]; then
-        # last-ditch fallback
-        output="eDP-1"
-      fi
-
-      # Read current software brightness (0.0–1.0). Never fail the script.
-      curr=$(xrandr --verbose --current 2>/dev/null | awk -v out="$output" '
-        $0 ~ "^" out " " { found = 1 }
-        found && /Brightness:/ { print $2; exit }
-      ' || true)
-      curr="''${curr:-1.0}"
-
       case "''${1:-}" in
-        up)
-          new=$(awk -v c="$curr" 'BEGIN {
-            v = c + 0.05
-            if (v > 1.0) v = 1.0
-            printf "%.2f", v
-          }')
-          ;;
-        down)
-          new=$(awk -v c="$curr" 'BEGIN {
-            v = c - 0.05
-            if (v < 0.0) v = 0.0
-            printf "%.2f", v
-          }')
-          ;;
+        up|down) ;;
         *)
           echo "Usage: brightness-notify {up|down}" >&2
           exit 1
           ;;
       esac
 
-      # Apply (ignore errors so notification still fires)
-      xrandr --output "$output" --brightness "$new" 2>/dev/null || true
+      # Hardware path: i915 eDP DPCD AUX backlight via the intel_backlight sysfs device
+      hw_ok=0
+      if grep -q 'i915.enable_dpcd_backlight=' /proc/cmdline 2>/dev/null \
+        && [ -e /sys/class/backlight/intel_backlight/max_brightness ]; then
+        hw_ok=1
+      fi
 
-      # Integer percent for the notification (same logic as before)
-      bright=$(awk -v b="$new" 'BEGIN { print int(b * 100 + 0.5) }')
+      bright=""
+      if [ "$hw_ok" = "1" ]; then
+        if [ "''${1:-}" = "up" ]; then
+          brightnessctl -d intel_backlight set 5%+ >/dev/null 2>&1 && hw_applied=1 || hw_applied=0
+        else
+          brightnessctl -d intel_backlight set 5%- >/dev/null 2>&1 && hw_applied=1 || hw_applied=0
+        fi
+        if [ "$hw_applied" = "1" ]; then
+          cur_val=$(cat /sys/class/backlight/intel_backlight/brightness 2>/dev/null || echo "")
+          max_val=$(cat /sys/class/backlight/intel_backlight/max_brightness 2>/dev/null || echo "")
+          if [ -n "$cur_val" ] && [ -n "$max_val" ] && [ "$max_val" -gt 0 ]; then
+            bright=$(awk -v b="$cur_val" -v m="$max_val" 'BEGIN { print int(b * 100 / m + 0.5) }')
+          fi
+        fi
+      fi
+
+      # xrandr fallback: DPCD not active in /proc/cmdline (pre-reboot) or brightnessctl failed
+      if [ -z "$bright" ]; then
+        # Find the connected eDP* output (handles eDP-1, eDP-1-1, eDP1, …)
+        output=$(xrandr 2>/dev/null | awk '/eDP.*connected/ {print $1; exit}' || true)
+        if [ -z "$output" ]; then
+          # last-ditch fallback
+          output="eDP-1"
+        fi
+
+        # Read current software brightness (0.0–1.0). Never fail the script.
+        curr=$(xrandr --verbose --current 2>/dev/null | awk -v out="$output" '
+          $0 ~ "^" out " " { found = 1 }
+          found && /Brightness:/ { print $2; exit }
+        ' || true)
+        curr="''${curr:-1.0}"
+
+        if [ "''${1:-}" = "up" ]; then
+          new=$(awk -v c="$curr" 'BEGIN {
+            v = c + 0.05
+            if (v > 1.0) v = 1.0
+            printf "%.2f", v
+          }')
+        else
+          new=$(awk -v c="$curr" 'BEGIN {
+            v = c - 0.05
+            if (v < 0.0) v = 0.0
+            printf "%.2f", v
+          }')
+        fi
+
+        # Apply (ignore errors so notification still fires)
+        xrandr --output "$output" --brightness "$new" 2>/dev/null || true
+
+        # Integer percent for the notification (same logic as before)
+        bright=$(awk -v b="$new" 'BEGIN { print int(b * 100 + 0.5) }')
+      fi
 
       # Sync keyboard RGB brightness to screen brightness (non-blocking, AC only)
       if [ -x /run/current-system/sw/bin/oxwm-rgb-sync ]; then
@@ -780,6 +812,7 @@ in
       Description = "Greenclip X11 clipboard manager daemon";
       After = [ "graphical-session.target" ];
       PartOf = [ "graphical-session.target" ];
+      ConditionEnvironment = "!WAYLAND_DISPLAY";
     };
     Service = {
       Type = "simple";

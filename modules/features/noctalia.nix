@@ -4,9 +4,13 @@
     imports = [
       inputs.umbriel.nixosModules.default
       inputs.noctalia.nixosModules.default
+      inputs.luciole.nixosModules.default
     ];
 
     programs.umbriel.enable = true;
+
+    # Luciole: native Wayland file manager (desktop id dev.noctalia.luciole.desktop)
+    programs.luciole.enable = true;
 
     # Keep Noctalia's systemd service disabled so it never starts inside oxwm (X11);
     # Umbriel launches it exclusively via general.autostart = [ "noctalia" ].
@@ -133,6 +137,7 @@
         keybinds = {
           # Applications, Noctalia panels, and session
           "Mod+Return" = { action = "spawn foot"; repeat = false; };
+          "Mod+E" = { action = "spawn luciole"; repeat = false; };
           "Mod+D" = "spawn noctalia msg panel-toggle launcher";
           "Mod+C" = "spawn noctalia msg panel-toggle control-center";
           "Mod+Shift+L" = { action = "spawn noctalia msg session lock"; repeat = false; };
@@ -227,5 +232,13 @@
         };
       };
     };
+
+    # Luciole is the default file manager strictly inside Umbriel:
+    # Umbriel reads ~/.config/umbriel-mimeapps.list when XDG_CURRENT_DESKTOP=umbriel,
+    # while oxwm keeps pcmanfm-qt.desktop via xdg.mimeApps in theming.nix.
+    xdg.configFile."umbriel-mimeapps.list".text = ''
+      [Default Applications]
+      inode/directory=dev.noctalia.luciole.desktop
+    '';
   };
 }

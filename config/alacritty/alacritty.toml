@@ -1,5 +1,5 @@
 [general]
-import = ["~/.cache/matugen/alacritty-colors.toml"]
+import = ["~/.config/alacritty/themes/noctalia.toml"]
 
 [window]
 opacity = 0.9

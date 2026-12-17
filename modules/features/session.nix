@@ -1,8 +1,57 @@
 { inputs, ... }:
 {
-  flake.modules.nixos.session = { lib, pkgs, ... }:
+  flake.modules.nixos.session = { config, lib, pkgs, ... }:
 
 let
+  noctaliaGreeterRaw = inputs.noctalia-greeter.packages.${pkgs.stdenv.hostPlatform.system}.default;
+
+  # Wrap noctalia-greeter so X11 xsessions (oxwm, awesome) boot through NixOS's
+  # xsession-wrapper (xrdb, systemd user env import, sessionCommands: xhost + xrandr,
+  # nixos-fake-graphical-session.target). Keep noctalia-greeter-apply-appearance as
+  # a root-owned regular file in /nix/store for Polkit passwordless sync.
+  noctaliaGreeterWrapped = pkgs.symlinkJoin {
+    name = "noctalia-greeter-wrapped";
+    paths = [ noctaliaGreeterRaw ];
+    postBuild = ''
+      rm -f $out/bin/noctalia-greeter-xsession
+      cat > $out/bin/noctalia-greeter-xsession <<'EOF'
+#!${pkgs.runtimeShell}
+set -eu
+
+if [ "$#" -lt 1 ]; then
+  echo "usage: noctalia-greeter-xsession <session-command> [args...]" >&2
+  exit 1
+fi
+
+if ! command -v startx >/dev/null 2>&1; then
+  echo "error: startx not found; install xinit to use xsessions entries" >&2
+  exit 1
+fi
+
+client="$1"
+shift
+resolved_client="$(command -v -- "''${client}" 2>/dev/null || true)"
+if [ -n "''${resolved_client}" ]; then
+  client="''${resolved_client}"
+fi
+
+seat="''${XDG_SEAT:-seat0}"
+wrapper="${config.services.displayManager.sessionData.wrapper}"
+
+if [ -n "''${XDG_VTNR:-}" ]; then
+  exec startx "''${wrapper}" "''${client}" "$@" -- -seat "''${seat}" -keeptty "vt''${XDG_VTNR}"
+fi
+exec startx "''${wrapper}" "''${client}" "$@" -- -seat "''${seat}" -keeptty
+EOF
+      chmod 0755 $out/bin/noctalia-greeter-xsession
+
+      if [ -L $out/bin/noctalia-greeter-apply-appearance ]; then
+        cp --remove-destination "$(readlink -f "$out/bin/noctalia-greeter-apply-appearance")" $out/bin/noctalia-greeter-apply-appearance
+        chmod 0755 $out/bin/noctalia-greeter-apply-appearance
+      fi
+    '';
+  };
+
   # Fallback wallpaper for SilentSDDM (matches themeswitch default)
   defaultSddmWallpaper = "/home/smalldog/nixos-dotfiles/walls/2560x1600p/tokyo-text.png";
 
@@ -493,11 +542,62 @@ fi' \
 in
 
 {
-  # Login manager: SDDM with SilentSDDM and dynamic Matugen integration
+  imports = [
+    inputs.noctalia-greeter.nixosModules.default
+  ];
+
+  # Login manager: Noctalia Greeter (greetd) with SilentSDDM kept wired as a one-line fallback.
+  # To fall back to SilentSDDM, flip sddm.enable = true and noctalia-greeter.enable = false.
   services.xserver.displayManager.lightdm.enable = false;
 
-  services.displayManager.sddm = {
+  # Export /etc/X11/xorg.conf + /etc/X11/xinit/xserverrc (XLibre + DPI/key-repeat flags)
+  # and install xinit/startx for noctalia-greeter-xsession (oxwm / awesome).
+  services.xserver.displayManager.startx = {
     enable = true;
+    generateScript = false;
+  };
+
+  services.displayManager.noctalia-greeter = {
+    enable = true;
+    package = noctaliaGreeterWrapped;
+    passwordless-sync-users = [ "smalldog" ];
+    settings = {
+      session.default = "umbriel";
+      user.default = "smalldog";
+      appearance = {
+        scheme = "Synced";
+        theme_mode = "dark";
+        font_family = "JetBrainsMono Nerd Font";
+        hide_logo = false;
+        power_buttons_position = "bottom-right";
+        wallpaper = {
+          fill_mode = "crop";
+          blur = 0.35;
+        };
+      };
+      clock = {
+        enabled = true;
+        position = "above-panel";
+        time_format = "{:%H:%M}";
+      };
+      output = {
+        use_synced_settings = true;
+        scale = 1.5;
+      };
+      idle.timeout = 60;
+    };
+  };
+
+  # Pin the greeter's wlroots compositor to the Intel iGPU in PRIME offload mode
+  # (omitted automatically in specialisation.docked where offload.enable = false).
+  services.greetd.settings.default_session.command =
+    "${lib.getExe' pkgs.coreutils "env"} "
+    + lib.optionalString config.hardware.nvidia.prime.offload.enable "WLR_DRM_DEVICES=/dev/dri/intel-igpu "
+    + "XDG_DATA_DIRS=${config.services.displayManager.sessionData.desktops}/share "
+    + "${noctaliaGreeterWrapped}/bin/noctalia-greeter-session";
+
+  services.displayManager.sddm = {
+    enable = false;
     package = pkgs.kdePackages.sddm;
     theme = "silent";
     extraPackages = with pkgs; [
@@ -548,7 +648,10 @@ in
 
   # Prevent xss-lock from hitting StartLimitBurst during the 2s X11 sessionCommands delay
   systemd.user.services.xss-lock = {
-    unitConfig.StartLimitIntervalSec = 0;
+    unitConfig = {
+      StartLimitIntervalSec = 0;
+      ConditionEnvironment = "!WAYLAND_DISPLAY";
+    };
     serviceConfig.RestartSec = 2;
   };
 

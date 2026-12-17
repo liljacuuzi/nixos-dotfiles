@@ -7,8 +7,11 @@ let
 
   # Wrap noctalia-greeter so X11 xsessions (oxwm, awesome) boot through NixOS's
   # xsession-wrapper (xrdb, systemd user env import, sessionCommands: xhost + xrandr,
-  # nixos-fake-graphical-session.target). Keep noctalia-greeter-apply-appearance as
-  # a root-owned regular file in /nix/store for Polkit passwordless sync.
+  # nixos-fake-graphical-session.target) with XLibre DPI/key-repeat flags passed
+  # explicitly after `--` (startx ignores /etc/X11/xinit/xserverrc whenever server
+  # args like `-seat` are supplied). Keep noctalia-greeter-apply-appearance as a
+  # root-owned regular file in /nix/store AND rewrite the Polkit .policy exec.path
+  # to match $out so passwordless Polkit sync matches cleanly.
   noctaliaGreeterWrapped = pkgs.symlinkJoin {
     name = "noctalia-greeter-wrapped";
     paths = [ noctaliaGreeterRaw ];
@@ -37,17 +40,29 @@ fi
 
 seat="''${XDG_SEAT:-seat0}"
 wrapper="${config.services.displayManager.sessionData.wrapper}"
+xserver_flags="-dpi ${toString config.services.xserver.dpi} -ardelay ${toString config.services.xserver.autoRepeatDelay} -arinterval ${toString config.services.xserver.autoRepeatInterval} -nolisten tcp -verbose 3"
 
 if [ -n "''${XDG_VTNR:-}" ]; then
-  exec startx "''${wrapper}" "''${client}" "$@" -- -seat "''${seat}" -keeptty "vt''${XDG_VTNR}"
+  # shellcheck disable=SC2086
+  exec startx "''${wrapper}" "''${client}" "$@" -- $xserver_flags -seat "''${seat}" -keeptty "vt''${XDG_VTNR}"
 fi
-exec startx "''${wrapper}" "''${client}" "$@" -- -seat "''${seat}" -keeptty
+# shellcheck disable=SC2086
+exec startx "''${wrapper}" "''${client}" "$@" -- $xserver_flags -seat "''${seat}" -keeptty
 EOF
       chmod 0755 $out/bin/noctalia-greeter-xsession
 
       if [ -L $out/bin/noctalia-greeter-apply-appearance ]; then
         cp --remove-destination "$(readlink -f "$out/bin/noctalia-greeter-apply-appearance")" $out/bin/noctalia-greeter-apply-appearance
         chmod 0755 $out/bin/noctalia-greeter-apply-appearance
+      fi
+
+      policy="$out/share/polkit-1/actions/org.noctalia.greeter.apply-appearance.policy"
+      if [ -L "$policy" ]; then
+        cp --remove-destination "$(readlink -f "$policy")" "$policy"
+        chmod 0644 "$policy"
+        substituteInPlace "$policy" \
+          --replace-fail "${noctaliaGreeterRaw}/bin/noctalia-greeter-apply-appearance" \
+                         "$out/bin/noctalia-greeter-apply-appearance"
       fi
     '';
   };

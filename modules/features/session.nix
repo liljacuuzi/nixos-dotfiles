@@ -587,14 +587,16 @@ in
         power_buttons_position = "bottom-right";
         wallpaper = {
           fill_mode = "crop";
-          blur = 0.45;
+          blur = 0.75;
+          tint = 0.35;
         };
-        # Noctalia Sync writes per-output [appearance.wallpapers."eDP-1"] without blur,
-        # which does not inherit [appearance.wallpaper].blur; set it here so it merges
+        # Noctalia Sync writes per-output [appearance.wallpapers."eDP-1"] without blur/tint,
+        # which does not inherit [appearance.wallpaper]; set them here so they merge
         # with the synced path.
         wallpapers."eDP-1" = {
           fill_mode = "crop";
-          blur = 0.45;
+          blur = 0.75;
+          tint = 0.35;
         };
       };
       clock = {

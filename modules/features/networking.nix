@@ -1,10 +1,9 @@
 {
-  flake.modules.nixos.networking = { lib, pkgs, ... }:
+  flake.modules.nixos.networking = { config, lib, pkgs, ... }:
 
   {
     # Configure network connections interactively with nmcli or nmtui.
     networking.networkmanager.enable = true;
-    networking.networkmanager.wifi.powersave = true;
 
     # Open ports in the firewall (including Syncthing ports and trusted tailscale0).
     networking.firewall.trustedInterfaces = [ "tailscale0" ];
@@ -32,24 +31,28 @@
       enable = true;
       openFirewall = true;
       useRoutingFeatures = "client";
-      extraSetFlags = [ "--operator=smalldog" ];
+      extraSetFlags = [ "--operator=${config.my.user.name}" ];
     };
 
-    # Keep Tailscale on-demand (ollama pattern: never start at boot or on AC plug-in;
-    # stopped automatically by battery-mode if left running when unplugged).
-    systemd.services.tailscaled.wantedBy = lib.mkForce [ ];
-    systemd.services.tailscaled-set.wantedBy = lib.mkForce [ ];
+    # Keep Tailscale, Syncthing and RustDesk on-demand (ollama pattern: never
+    # start at boot or on AC plug-in; stopped automatically by battery-mode if
+    # left running when unplugged). The wantedBy overrides themselves live in
+    # flake.modules.nixos.profile-laptop.
+    my.power.batteryStopSystemServices = [
+      "syncthing.service"
+      "tailscaled.service"
+      "rustdesk.service"
+    ];
 
     services.syncthing = {
       enable = true;
-      user = "smalldog";
-      configDir = "/home/smalldog/.config/syncthing";
-      dataDir = "/home/smalldog";
+      user = config.my.user.name;
+      configDir = "/home/${config.my.user.name}/.config/syncthing";
+      dataDir = "/home/${config.my.user.name}";
       settings.gui = {
         apiKey = "big boys in paris";
       };
     };
-    systemd.services.syncthing.wantedBy = lib.mkForce [ ];
 
     # Remote desktop client (unattended access backed by systemd.services.rustdesk)
     environment.systemPackages = with pkgs; [
@@ -91,7 +94,7 @@
     # Passwordless sudo for the on-demand remote & sync services
     security.sudo.extraRules = [
       {
-        users = [ "smalldog" ];
+        users = [ config.my.user.name ];
         commands = [
           { command = "/run/current-system/sw/bin/systemctl start tailscaled.service rustdesk.service"; options = [ "NOPASSWD" ]; }
           { command = "/run/current-system/sw/bin/systemctl stop rustdesk.service tailscaled.service"; options = [ "NOPASSWD" ]; }

@@ -188,7 +188,6 @@
     systemd.services.strata = {
       description = "Strata local LLM server (Qwen4-35B-A3B Heretic v3)";
       after = [ "network.target" ];
-      wantedBy = lib.mkForce [ ];
       serviceConfig = {
         Type = "simple";
         User = "smalldog";
@@ -218,11 +217,24 @@
     ];
 
     # Don't start these at boot: CUDA init pins the dGPU's PCIe link in D0 even
-    # with no model loaded (upstream: ollama#8591). Start them manually when needed:
+    # with no model loaded (upstream: ollama#8591). The wantedBy overrides live
+    # in flake.modules.nixos.profile-laptop; start them manually when needed:
     #   sudo systemctl start strata open-webui
     # (or `sudo systemctl start ollama open-webui` for Ollama models)
-    systemd.services.ollama.wantedBy = lib.mkForce [ ];
-    systemd.services.open-webui.wantedBy = lib.mkForce [ ];
+
+    # battery-mode stops these when unplugged (system services + the on-demand
+    # user-level daemons defined further down in this module)
+    my.power.batteryStopSystemServices = [
+      "ollama.service"
+      "strata.service"
+      "open-webui.service"
+    ];
+    my.power.batteryStopUserServices = [
+      "antigravity-cli-daemon.service"
+      "agy-acp.service"
+      "humanizer.service"
+      "t3code.service"
+    ];
   };
 
   flake.modules.homeManager.ai = { pkgs, lib, ... }:

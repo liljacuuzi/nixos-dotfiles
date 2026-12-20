@@ -17,6 +17,8 @@
       config.flake.modules.nixos.profile-cpu-intel
       config.flake.modules.nixos.profile-gpu-nvidia-prime
       config.flake.modules.nixos.profile-oled
+      config.flake.modules.nixos.profile-laptop
+      config.flake.modules.nixos.profile-lenovo-legion-15iax11
 
       # Host-specific my.* values — set exactly once at the NixOS level; the
       # home-manager options mirror picks them up via osConfig.
@@ -63,10 +65,11 @@
             config.flake.modules.homeManager.options
             config.flake.modules.homeManager.profile-gpu-nvidia-prime
             config.flake.modules.homeManager.profile-oled
+            config.flake.modules.homeManager.profile-laptop
+            config.flake.modules.homeManager.profile-lenovo-legion-15iax11
             config.flake.modules.homeManager.suckless
             config.flake.modules.homeManager.core
             config.flake.modules.homeManager.hardware
-            config.flake.modules.homeManager.power
             config.flake.modules.homeManager.browsers
             config.flake.modules.homeManager.desktop
             config.flake.modules.homeManager.noctalia

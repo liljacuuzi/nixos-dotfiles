@@ -173,6 +173,7 @@ in
 
   environment.systemPackages = with pkgs; [
     featherpad
+    vscodium
     brightnessctl
     picom
     oxwm
@@ -183,6 +184,7 @@ in
     ripdrag
     # copy/pasting text and screenshots
     xclip
+    wl-clipboard
     slop
     maim
     # required for notifications
@@ -198,6 +200,7 @@ in
     gearlever
     # Terminal emulator for umbriel + noctalia
     foot
+    keepassxc
   ];
 };
 

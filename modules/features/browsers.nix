@@ -259,9 +259,25 @@
 
     programs.firefox = {
       enable = true;
+      package = pkgs.firefox.override {
+        extraAutoConfig = ''
+          pref("general.config.sandbox_enabled", false);
+        '';
+        extraPrefs = ''
+          try {
+            const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
+            AboutNewTab.newTabURL = "file:///home/smalldog/.cache/matugen/firefox-homepage.html";
+          } catch (e) {}
+        '';
+      };
       nativeMessagingHosts = [ matugenfox-native ];
 
       policies = {
+        Homepage = {
+          URL = "file:///home/smalldog/.cache/matugen/firefox-homepage.html";
+          StartPage = "homepage";
+          Locked = false;
+        };
         Preferences = {
           "toolkit.legacyUserProfileCustomizations.stylesheets" = {
             Value = true;

@@ -77,6 +77,10 @@ output_path = "~/.cache/matugen/colors.lua"
 input_path = "templates/firefox_websites.css"
 output_path = "~/.config/matugen/generated/firefox_websites.css"
 
+[templates.firefox_homepage]
+input_path = "templates/firefox-homepage.html"
+output_path = "~/.cache/matugen/firefox-homepage.html"
+
 [templates.Obsidian]
 input_path = "templates/obsidian-minimal-matugen-colors.css"
 output_path = "/home/smalldog/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css"

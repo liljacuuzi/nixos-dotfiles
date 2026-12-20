@@ -124,6 +124,12 @@ fi
 # ------------------------------------------------------------------------------
 if [ -n "$WALLPAPER" ]; then
     printf '%s' "$WALLPAPER" > "$CACHE_DIR/wallpaper"
+    if [ -f "$WALLPAPER" ]; then
+        tmp_home_wall="$CACHE_DIR/.homepage-wallpaper.tmp.$$"
+        if cp -f "$WALLPAPER" "$tmp_home_wall" 2>/dev/null; then
+            mv -f "$tmp_home_wall" "$CACHE_DIR/homepage-wallpaper" 2>/dev/null || rm -f "$tmp_home_wall"
+        fi
+    fi
 fi
 printf '%s' "$MODE" > "$CACHE_DIR/mode"
 printf '%s' "$SCHEME" > "$CACHE_DIR/scheme"

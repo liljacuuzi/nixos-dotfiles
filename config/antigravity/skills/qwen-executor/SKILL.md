@@ -2,7 +2,7 @@
 name: qwen-executor
 description: >-
   Delegate implementation tasks sequentially to a fresh local Qwen4-35B-A3B
-  thread in T3 Code (`strata/qwen4-35b-a3b-heretic-v2`). Use when executing an
+  thread in T3 Code (`strata/qwen4-35b-a3b-heretic-v3`). Use when executing an
   approved Superpowers implementation plan or multi-step coding refactor in T3
   Code so Neon High handles planning/review while local Qwen4 handles execution
   with a fresh context per task.
@@ -10,7 +10,7 @@ description: >-
 
 # Qwen4 Sequential Executioner (T3 Code & `agy` CLI)
 
-Use this skill when you are **Neon High** acting as the Superpowers planner/architect (in T3 Code or standalone `agy` CLI) and delegating implementation tasks to local **Qwen4-35B-A3B** (`strata/qwen4-35b-a3b-heretic-v2`). `qwen-task` automatically uses live T3 Code threads when `t3 serve` is running, and falls back to headless `opencode run` when T3 Code is stopped.
+Use this skill when you are **Neon High** acting as the Superpowers planner/architect (in T3 Code or standalone `agy` CLI) and delegating implementation tasks to local **Qwen4-35B-A3B** (`strata/qwen4-35b-a3b-heretic-v3`). `qwen-task` automatically uses live T3 Code threads when `t3 serve` is running, and falls back to headless `opencode run` when T3 Code is stopped.
 
 ## Core Rules
 

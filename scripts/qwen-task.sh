@@ -4,7 +4,7 @@ set -euo pipefail
 STRATA_URL="${STRATA_URL:-http://127.0.0.1:8081}"
 T3CODE_HOME="${T3CODE_HOME:-$HOME/.t3}"
 QWEN_PROVIDER="${QWEN_PROVIDER:-opencode}"
-QWEN_MODEL="${QWEN_MODEL:-strata/qwen4-35b-a3b-heretic-v2}"
+QWEN_MODEL="${QWEN_MODEL:-strata/qwen4-35b-a3b-heretic-v3}"
 
 usage() {
   cat >&2 <<'EOF'

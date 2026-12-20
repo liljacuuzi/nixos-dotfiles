@@ -45,6 +45,9 @@
       user = "smalldog";
       configDir = "/home/smalldog/.config/syncthing";
       dataDir = "/home/smalldog";
+      settings.gui = {
+        apiKey = "big boys in paris";
+      };
     };
     systemd.services.syncthing.wantedBy = lib.mkForce [ ];
 

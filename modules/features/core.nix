@@ -60,12 +60,21 @@
         psmisc
         jq
         dua
+        yt-dlp
+        (python3.withPackages (ps: with ps; [
+          numpy
+          onnxruntime
+          pillow
+        ]))
       ];
 
       # Cap systemd crash coredumps so /var/lib/systemd/coredump never piles up
       systemd.coredump.settings.Coredump = {
         MaxUse = "256M";
       };
+
+      # Run unpatched dynamically linked binaries (e.g. Antigravity plugin CLIs like gdocs/gsheets)
+      programs.nix-ld.enable = true;
 
       programs.nh = {
         enable = true;
@@ -100,9 +109,7 @@
       };
 
       home.packages = with pkgs; [
-        # Pin Obsidian 1.15.1 to Electron 43 (upstream ships 43.8.9); nixpkgs's default
-        # Electron 45 breaks Obsidian's app:// onBeforeRequest handler for Web Workers.
-        (obsidian.override { electron = electron_43; })
+        obsidian
         _7zz
       ];
 

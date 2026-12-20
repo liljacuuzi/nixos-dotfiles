@@ -18,6 +18,7 @@
       config.flake.modules.nixos.session
       config.flake.modules.nixos.browsers
       config.flake.modules.nixos.desktop
+      config.flake.modules.nixos.noctalia
       config.flake.modules.nixos.theming
       config.flake.modules.nixos.gaming
       config.flake.modules.nixos.networking
@@ -38,6 +39,7 @@
             config.flake.modules.homeManager.power
             config.flake.modules.homeManager.browsers
             config.flake.modules.homeManager.desktop
+            config.flake.modules.homeManager.noctalia
             config.flake.modules.homeManager.theming
             config.flake.modules.homeManager.gaming
             config.flake.modules.homeManager.networking

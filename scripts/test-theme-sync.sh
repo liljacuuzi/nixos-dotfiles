@@ -118,13 +118,33 @@ assert_eq "light" "$(cat "$CACHE/mode" 2>/dev/null)" "s1_cache_mode"
 # Templates rendered by `noctalia theme -c`
 assert_file "$CACHE/colors.Xresources" "s1_rendered_xresources"
 assert_file "$CACHE/sequences" "s1_rendered_sequences"
+assert_file "$CACHE/firefox-homepage.html" "s1_rendered_firefox_homepage"
+assert_file "$CACHE/homepage-wallpaper" "s1_homepage_wallpaper"
+if grep -q '{{' "$CACHE/firefox-homepage.html" 2>/dev/null; then
+    echo "FAIL [s1_firefox_homepage_no_unrendered_tokens]: found '{{' in rendered HTML" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
+if cmp -s "$WALLPAPER_A" "$CACHE/homepage-wallpaper"; then
+    PASS=$((PASS + 1))
+else
+    echo "FAIL [s1_homepage_wallpaper_matches]: homepage-wallpaper does not match WALLPAPER_A" >&2
+    FAIL=$((FAIL + 1))
+fi
+if grep -q 'firefox-homepage.html' "$REPO_DIR/modules/features/noctalia.nix" && grep -q 'firefox-homepage.html' "$REPO_DIR/config/noctalia/cli-templates.toml"; then
+    PASS=$((PASS + 1))
+else
+    echo "FAIL [s1_firefox_homepage_parity]: template missing in noctalia.nix or cli-templates.toml" >&2
+    FAIL=$((FAIL + 1))
+fi
 assert_file "$CACHE/tmux-colors.conf" "s1_rendered_tmux"
 assert_file "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" "s1_rendered_firefox"
 assert_file "$TMP_HOME/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css" "s1_rendered_obsidian"
 assert_file "$TMP_HOME/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css" "s1_rendered_steam"
 
 # No unresolved Noctalia template tokens left behind (Review Focus #4)
-leftover="$(grep -rl '{{' "$CACHE" "$XDG_CONFIG_HOME/matugen" 2>/dev/null || true)"
+leftover="$(grep -rlI '{{' "$CACHE" "$XDG_CONFIG_HOME/matugen" 2>/dev/null || true)"
 assert_eq "" "$leftover" "s1_no_unresolved_tokens"
 
 # settings.toml patched with wallpaper.default + theme keys
@@ -172,7 +192,7 @@ assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s2_gtk4_prefer_dark_1"
 
 # Dark render pass leaves no unresolved tokens either
-leftover="$(grep -rl '{{' "$CACHE" 2>/dev/null || true)"
+leftover="$(grep -rlI '{{' "$CACHE" 2>/dev/null || true)"
 assert_eq "" "$leftover" "s2_no_unresolved_tokens"
 
 # ==============================================================================

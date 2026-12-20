@@ -36,7 +36,11 @@
 
     # Pin Umbriel to the Intel iGPU in PRIME offload mode so the RTX 5060 stays
     # off for desktop compositing on battery (automatically omitted in docked sync mode).
-    systemd.user.services.umbriel.environment = lib.mkIf config.hardware.nvidia.prime.offload.enable {
+    # Also enable native Wayland Firefox inside Umbriel (browsers.nix keeps
+    # MOZ_ENABLE_WAYLAND=0 globally for OXWM/X11).
+    systemd.user.services.umbriel.environment = {
+      MOZ_ENABLE_WAYLAND = "1";
+    } // lib.optionalAttrs config.hardware.nvidia.prime.offload.enable {
       WLR_DRM_DEVICES = "/dev/dri/intel-igpu";
     };
   };
@@ -55,6 +59,7 @@
         shell = {
           font_family = "JetBrainsMono Nerd Font";
           umbriel_overview_type_to_launch_enabled = true;
+          greeter_sync.auto_sync = true;
         };
 
         # Wallpaper-driven theming: Noctalia's native palette engine replaces matugen
@@ -148,6 +153,10 @@
                 input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/firefox_websites.css";
                 output_path = "~/.config/matugen/generated/firefox_websites.css";
               };
+              firefox_homepage = {
+                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/firefox-homepage.html";
+                output_path = "~/.cache/matugen/firefox-homepage.html";
+              };
               Obsidian = {
                 input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/obsidian-minimal-matugen-colors.css";
                 output_path = "/home/smalldog/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css";
@@ -197,7 +206,12 @@
       enable = true;
       settings = {
         general = {
-          autostart = [ "noctalia" ];
+          autostart = [
+            "noctalia"
+            "/run/current-system/sw/bin/umbriel-display-power sync"
+          ];
+          # Expose native 2560x1600 to XWayland apps instead of logical 1706x1066
+          xwayland_native_resolution = true;
         };
 
         # Noctalia's builtin umbriel template writes ~/.config/umbriel/noctalia.toml
@@ -215,12 +229,21 @@
           mode = "2560x1600@165";
           position = [ 0 0 ];
           scale = 1.5;
+          bit_depth = 10;
           vrr = "fullscreen";
-          hdr = "auto";
+          hdr = "on";
+          workspaces = [
+            "WEB"
+            "WORK1"
+            "WORK2"
+            "GAME"
+            "VIDEO"
+          ];
         };
 
         appearance = {
           prefer_no_csd = true;
+          opaque_fullscreen = false;
           border_width = 2;
           corner_radius = 10;
           blur = {
@@ -237,6 +260,7 @@
 
         input = {
           keyboard.numlock_toggle = true;
+          focus.follows_mouse = "sloppy";
         };
 
         layout = {
@@ -252,6 +276,38 @@
           }
           {
             match.app_id = "^dev.noctalia.Noctalia$";
+            default_floating = true;
+          }
+          {
+            match.app_id = "^firefox$";
+            default_workspace = "WEB";
+          }
+          {
+            match.app_id = "^obsidian$";
+            default_workspace = "WORK1";
+          } 
+          {
+            match.app_id = "^anki$";
+            default_workspace = "WORK2";
+          }
+          {
+            match.app_id = "^steam$";
+            default_workspace = "GAME";
+          }
+          {
+            match.app_id = "^lutris$";
+            default_workspace = "GAME";
+          }
+          {
+            match.app_id = "^sober$";
+            default_workspace = "GAME";
+          }
+          {
+            match.app_id = "^mpv$";
+            default_workspace = "VIDEO";
+          }
+          {
+            match.app_id = "^feh-preview$";
             default_floating = true;
           }
           {

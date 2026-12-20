@@ -32,6 +32,73 @@ let
       ${pkgs.su}/bin/su - smalldog -c "DISPLAY=:0 XAUTHORITY=/home/smalldog/.Xauthority /home/smalldog/.fehbg" 2>/dev/null || true
     fi
   '';
+
+  # Toggle Umbriel eDP-1 HDR (auto/off) and refresh rate (165Hz/60Hz) on AC/battery.
+  # Accepts: ac | battery | sync (default: sync, reads Mains power_supply online state).
+  umbriel-display-power = pkgs.writeShellScriptBin "umbriel-display-power" ''
+    set -eu
+
+    MODE="''${1:-sync}"
+
+    if [ "$MODE" = "sync" ]; then
+      MODE="battery"
+      for psy in /sys/class/power_supply/*; do
+        if [ -f "$psy/type" ] && [ "$(cat "$psy/type" 2>/dev/null)" = "Mains" ]; then
+          if [ -f "$psy/online" ] && [ "$(cat "$psy/online" 2>/dev/null)" = "1" ]; then
+            MODE="ac"
+            break
+          fi
+        fi
+      done
+    fi
+
+    USER_UID="$(${pkgs.coreutils}/bin/id -u smalldog)"
+    SOCK=""
+    for candidate in "/run/user/$USER_UID"/umbriel-*.sock; do
+      if [ -S "$candidate" ]; then
+        SOCK="$candidate"
+        break
+      fi
+    done
+
+    if [ -z "$SOCK" ]; then
+      echo "No active Umbriel IPC socket under /run/user/$USER_UID; skipping Wayland display power switch."
+      exit 0
+    fi
+
+    UMBRIEL_BIN="/run/current-system/sw/bin/umbriel"
+    if [ ! -x "$UMBRIEL_BIN" ]; then
+      echo "umbriel binary not found at $UMBRIEL_BIN; skipping."
+      exit 0
+    fi
+
+    run_umbriel_set() {
+      local key="$1"
+      local toml_val="$2"
+      if [ "$(${pkgs.coreutils}/bin/id -u)" -eq 0 ]; then
+        ${pkgs.su}/bin/su -s /bin/sh smalldog -c "UMBRIEL_SOCKET=\"\$1\" \"\$2\" config set \"\$3\" \"\$4\"" -- _ "$SOCK" "$UMBRIEL_BIN" "$key" "$toml_val"
+      else
+        UMBRIEL_SOCKET="$SOCK" "$UMBRIEL_BIN" config set "$key" "$toml_val"
+      fi
+    }
+
+    case "$MODE" in
+      battery)
+        echo "Umbriel battery mode: eDP-1 HDR off, 2560x1600@60"
+        run_umbriel_set output.eDP-1.hdr '"off"'
+        run_umbriel_set output.eDP-1.mode '"2560x1600@60"'
+        ;;
+      ac)
+        echo "Umbriel AC mode: eDP-1 2560x1600@165, HDR auto"
+        run_umbriel_set output.eDP-1.mode '"2560x1600@165"'
+        run_umbriel_set output.eDP-1.hdr '"auto"'
+        ;;
+      *)
+        echo "Usage: umbriel-display-power <ac|battery|sync>" >&2
+        exit 1
+        ;;
+    esac
+  '';
 in
 
 {
@@ -45,6 +112,7 @@ in
 
   environment.systemPackages = [
     oxwm-battery-rate
+    umbriel-display-power
   ];
 
   # Drop GPU/network-heavy services when unplugged.
@@ -75,9 +143,11 @@ in
       ${pkgs.systemd}/bin/systemctl --machine=smalldog@.host --user --no-block stop \
         antigravity-cli-daemon.service \
         agy-acp.service \
+        humanizer.service \
         t3code.service || true
 
       DISPLAY=:0 ${oxwm-battery-rate}/bin/oxwm-battery-rate 60
+      ${umbriel-display-power}/bin/umbriel-display-power battery || true
     '';
   };
 
@@ -96,6 +166,7 @@ in
       /run/current-system/sw/bin/oxwm-rgb-sync sync --restore || true
 
       DISPLAY=:0 ${oxwm-battery-rate}/bin/oxwm-battery-rate 165
+      ${umbriel-display-power}/bin/umbriel-display-power ac || true
     '';
   };
 

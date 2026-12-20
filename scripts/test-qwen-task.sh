@@ -36,7 +36,7 @@ setup_env() {
   printf '{"pid":%d,"origin":"http://127.0.0.1:3773"}\n' "$$" > "$TMP_DIR/t3home/userdata/server-runtime.json"
   cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-heretic-v2"}\n'
+printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-heretic-v3"}\n'
 EOF
   cat > "$TMP_DIR/bin/t3" <<EOF
 #!/usr/bin/env bash
@@ -63,7 +63,7 @@ run_target() {
 setup_env
 out="$(run_target health)"
 rc=0
-echo "$out" | jq -e '.strata == "ok" and .backend == "t3" and .t3 == "ok" and .model == "qwen4-35b-a3b-heretic-v2"' >/dev/null || rc=$?
+echo "$out" | jq -e '.strata == "ok" and .backend == "t3" and .t3 == "ok" and .model == "qwen4-35b-a3b-heretic-v3"' >/dev/null || rc=$?
 assert_eq "0" "$rc" "test_health_ok_t3"
 
 # 2. test_health_strata_down
@@ -82,7 +82,7 @@ assert_contains "strata" "${err,,}" "test_health_strata_down_msg"
 setup_env
 cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v2"}\n'
+printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v3"}\n'
 EOF
 chmod +x "$TMP_DIR/bin/curl"
 rc=0
@@ -108,7 +108,7 @@ assert_contains "t-1" "$out" "test_run_t3_stdout"
 logged_args="$(cat "$TMP_DIR/logs/t3_args.txt")"
 assert_contains "--provider" "$logged_args" "test_run_provider_flag"
 assert_contains "opencode" "$logged_args" "test_run_provider_val"
-assert_contains "strata/qwen4-35b-a3b-heretic-v2" "$logged_args" "test_run_model_val"
+assert_contains "strata/qwen4-35b-a3b-heretic-v3" "$logged_args" "test_run_model_val"
 assert_contains "--wait" "$logged_args" "test_run_wait_flag"
 assert_contains "--json" "$logged_args" "test_run_json_flag"
 logged_stdin="$(cat "$TMP_DIR/logs/t3_stdin.txt")"
@@ -123,7 +123,7 @@ assert_eq "0" "$rc" "test_run_opencode_rc"
 assert_contains "ses_abc123" "$out" "test_run_opencode_stdout"
 assert_eq "$TMP_DIR/proj" "$(cat "$TMP_DIR/logs/opencode_cwd.txt")" "test_run_opencode_cwd"
 oc_args="$(cat "$TMP_DIR/logs/opencode_args.txt")"
-assert_contains "strata/qwen4-35b-a3b-heretic-v2" "$oc_args" "test_run_opencode_model"
+assert_contains "strata/qwen4-35b-a3b-heretic-v3" "$oc_args" "test_run_opencode_model"
 assert_contains "--auto" "$oc_args" "test_run_opencode_auto"
 assert_contains "--format" "$oc_args" "test_run_opencode_format"
 assert_contains "$PROMPT" "$oc_args" "test_run_opencode_prompt_verbatim"

@@ -25,7 +25,7 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/matugen"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
-CLI_TEMPLATES_TOML="${CLI_TEMPLATES_TOML:-${XDG_CONFIG_HOME:-$HOME/.config}/noctalia/cli-templates.toml}"
+CLI_TEMPLATES_TOML="${CLI_TEMPLATES_TOML:-${XDG_DATA_HOME:-$HOME/.local/share}/noctalia/cli-templates.toml}"
 DEFAULT_WALLPAPER="$REPO_DIR/walls/tokyo-text.png"
 
 trim() {

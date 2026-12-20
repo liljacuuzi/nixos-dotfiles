@@ -37,7 +37,7 @@
 
       # Blended semantic ANSI hues for terminal & shell programs. Single source
       # for theme.templates.custom_colors (Noctalia GUI) and the generated
-      # ~/.config/noctalia/cli-templates.toml ([config.custom_colors], CLI).
+      # ~/.local/share/noctalia/cli-templates.toml ([config.custom_colors], CLI).
       customColors = {
         red = { color = "#e06c75"; blend = true; };
         green = { color = "#98c379"; blend = true; };
@@ -279,7 +279,7 @@
             community_ids = [ "antigravity" "opencode" ];
 
             # Single-source template registry (let-bound above); the same values
-            # are exported to ~/.config/noctalia/cli-templates.toml for
+            # are exported to ~/.local/share/noctalia/cli-templates.toml for
             # `noctalia theme -c` CLI runs (scripts/theme-switch.sh).
             custom_colors = customColors;
             user = userTemplates;
@@ -544,9 +544,11 @@
     };
 
     # Nix-generated CLI template registry consumed by scripts/theme-switch.sh
-    # (`noctalia theme -c ~/.config/noctalia/cli-templates.toml`). Single source:
+    # (`noctalia theme -c ~/.local/share/noctalia/cli-templates.toml`). Kept
+    # under XDG_DATA_HOME (not ~/.config/noctalia/) so `noctalia config validate`
+    # does not scan it as a Noctalia config fragment. Single source:
     # the let-bound customColors/userTemplates above.
-    xdg.configFile."noctalia/cli-templates.toml".source =
+    xdg.dataFile."noctalia/cli-templates.toml".source =
       (pkgs.formats.toml { }).generate "cli-templates.toml" {
         config.custom_colors = customColors;
         templates = userTemplates;

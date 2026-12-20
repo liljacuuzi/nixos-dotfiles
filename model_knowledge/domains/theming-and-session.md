@@ -2,7 +2,7 @@
 
 > **Master Router & Filing Rules:** [../model-setup.md](../model-setup.md)
 > **Owns:** `modules/features/{noctalia,theming,session}.nix`, `scripts/{theme-switch,theme-reload}.sh`, `config/{noctalia,gtk-3.0,gtk-4.0,pcmanfm-qt,dusky_sites}`
-> **Scope:** Noctalia's native Material You (`m3-tonal-spot`, `pure_black_dark` via `oled` profile, Light Mode supported, macOS frosted glass, 6 builtin + 2 community + 22 user templates, Nix-generated `~/.config/noctalia/cli-templates.toml`, `~/.local/state/noctalia/settings.toml` sync), OXWM-matched Umbriel keybinds, `Inter`+`Bibata-Modern-Classic` UI/cursor polish, `udiskie-fm-open` (`luciole`/`pcmanfm-qt`), `SilentSDDM` X11 fallback, `qylock` (`FastBlur`), and OLED idle protection.
+> **Scope:** Noctalia's native Material You (`m3-tonal-spot`, `pure_black_dark` via `oled` profile, Light Mode supported, macOS frosted glass, 6 builtin + 2 community + 22 user templates, Nix-generated `~/.local/share/noctalia/cli-templates.toml`, `~/.local/state/noctalia/settings.toml` sync), OXWM-matched Umbriel keybinds, `Inter`+`Bibata-Modern-Classic` UI/cursor polish, `udiskie-fm-open` (`luciole`/`pcmanfm-qt`), `SilentSDDM` X11 fallback, `qylock` (`FastBlur`), and OLED idle protection.
 
 ---
 

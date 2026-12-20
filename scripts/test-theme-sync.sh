@@ -20,9 +20,9 @@ THEME_RELOAD="$SCRIPT_DIR/theme-reload.sh"
 # The Nix-generated cli-templates.toml (single source: modules/features/noctalia.nix)
 # must be resolved against the real user environment before HOME is isolated.
 REAL_HOME="$HOME"
-REAL_XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$REAL_HOME/.config}"
+REAL_XDG_DATA_HOME="${XDG_DATA_HOME:-$REAL_HOME/.local/share}"
 
-CLI_TOML_ATTR='nixosConfigurations.nixos-laptop.config.home-manager.users.smalldog.xdg.configFile."noctalia/cli-templates.toml".source'
+CLI_TOML_ATTR='nixosConfigurations.nixos-laptop.config.home-manager.users.smalldog.xdg.dataFile."noctalia/cli-templates.toml".source'
 SOURCE_CLI_TOML=""
 # Realize the derivation first so the store path actually exists on disk.
 if built_out="$(nix build --no-link --print-out-paths "$REPO_DIR#$CLI_TOML_ATTR" 2>/dev/null)" && [ -n "$built_out" ]; then
@@ -34,7 +34,7 @@ if built_out="$(nix build --no-link --print-out-paths "$REPO_DIR#$CLI_TOML_ATTR"
 fi
 # Fallback: already built/switched generation on the real profile.
 if [ -z "$SOURCE_CLI_TOML" ] || [ ! -f "$SOURCE_CLI_TOML" ]; then
-    SOURCE_CLI_TOML="$REAL_XDG_CONFIG_HOME/noctalia/cli-templates.toml"
+    SOURCE_CLI_TOML="$REAL_XDG_DATA_HOME/noctalia/cli-templates.toml"
 fi
 if [ ! -f "$SOURCE_CLI_TOML" ]; then
     echo "Error: Nix-generated cli-templates.toml not found; build or switch the flake first." >&2

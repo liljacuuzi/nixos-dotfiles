@@ -41,9 +41,6 @@ in
     dpi = 144; # 150% scaling (96 is default 100%)
     # This avoids the xrandr issue with oxwm, keep this until oxwm fixes it
     displayManager.sessionCommands = ''
-      # Export Qt platform theme so all X11 GUI apps follow qt5ct / qt6ct Material You palette
-      export QT_QPA_PLATFORMTHEME=qt5ct
-
       # Allow local root and smalldog to interact with X11 (required for systemd battery/AC hooks and rustdesk --server)
       ${pkgs.xhost}/bin/xhost +SI:localuser:root || true
       ${pkgs.xhost}/bin/xhost +SI:localuser:smalldog || true
@@ -797,6 +794,7 @@ in
       Description = "MPRIS track-change and playback Dunst notification daemon";
       After = [ "graphical-session.target" "playerctld.service" ];
       PartOf = [ "graphical-session.target" ];
+      ConditionEnvironment = "!WAYLAND_DISPLAY";
     };
     Service = {
       Type = "simple";

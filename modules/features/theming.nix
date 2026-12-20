@@ -1,7 +1,5 @@
 {
   flake.modules.nixos.theming = { pkgs, ... }: {
-    environment.sessionVariables.QT_QPA_PLATFORMTHEME = "qt5ct";
-
     environment.systemPackages = [ pkgs.papirus-icon-theme ];
   };
 
@@ -16,7 +14,7 @@
         name = "pcmanfm-qt";
         paths = [
           (writeShellScriptBin "pcmanfm-qt" ''
-            export QT_QPA_PLATFORMTHEME="qt5ct"
+            export QT_QPA_PLATFORMTHEME="qt6ct"
             QSS="''${XDG_CACHE_HOME:-$HOME/.cache}/matugen/pcmanfm-qt.qss"
             if [ -f "$QSS" ]; then
               exec ${pcmanfm-qt}/bin/pcmanfm-qt -stylesheet "$QSS" "$@"
@@ -27,14 +25,17 @@
           pcmanfm-qt
         ];
       })
+      (writeShellScriptBin "udiskie-fm-open" ''
+        if [ -n "''${WAYLAND_DISPLAY:-}" ]; then
+          exec luciole "$@"
+        else
+          exec pcmanfm-qt "$@"
+        fi
+      '')
       anki
       adw-gtk3
       xsettingsd
     ];
-
-    home.sessionVariables = {
-      QT_QPA_PLATFORMTHEME = "qt5ct";
-    };
 
     # Matugen theme switch shortcut
     programs.zsh.shellAliases.themeswitch = "$HOME/nixos-dotfiles/scripts/theme-switch.sh";
@@ -65,8 +66,8 @@
         # workaround for
         # https://github.com/nix-community/home-manager/issues/632
         program_options = {
-          # replace with your favorite file manager
-          file_manager = "pcmanfm-qt";
+          # Dispatch luciole on Wayland (Umbriel) and pcmanfm-qt on X11 (OXWM)
+          file_manager = "udiskie-fm-open";
         };
       };
     };

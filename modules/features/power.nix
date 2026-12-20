@@ -41,15 +41,21 @@ let
     MODE="''${1:-sync}"
 
     if [ "$MODE" = "sync" ]; then
+      HAS_MAINS=0
       MODE="battery"
       for psy in /sys/class/power_supply/*; do
         if [ -f "$psy/type" ] && [ "$(cat "$psy/type" 2>/dev/null)" = "Mains" ]; then
+          HAS_MAINS=1
           if [ -f "$psy/online" ] && [ "$(cat "$psy/online" 2>/dev/null)" = "1" ]; then
             MODE="ac"
             break
           fi
         fi
       done
+      if [ "$HAS_MAINS" -eq 0 ]; then
+        echo "No ACPI Mains power supply detected (desktop); skipping battery/AC display power switch."
+        exit 0
+      fi
     fi
 
     USER_UID="$(${pkgs.coreutils}/bin/id -u smalldog)"

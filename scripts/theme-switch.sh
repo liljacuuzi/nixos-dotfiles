@@ -272,7 +272,7 @@ function flush_section(    i, l, ind) {
         next
     }
     if (curhdr == "") {
-        pre[npre++] = line
+        print line
         next
     }
     body[nbody++] = line
@@ -280,7 +280,6 @@ function flush_section(    i, l, ind) {
 }
 
 END {
-    for (i = 0; i < npre; i++) print pre[i]
     if (curhdr != "") flush_section()
     if (!("wallpaper.default" in seen)) {
         printf "[wallpaper.default]\npath = \"%s\"\n", wp

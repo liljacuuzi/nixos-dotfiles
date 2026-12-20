@@ -310,6 +310,10 @@ assert_contains "mode = \"dark\"" "$s" "s2_settings_mode_dark"
 assert_contains "wallpaper_scheme = \"m3-content\"" "$s" "s2_settings_scheme_persisted"
 assert_contains "font_family = \"JetBrainsMono Nerd Font\"" "$s" "s2_preserved_font"
 assert_contains "padding = 4" "$s" "s2_preserved_padding"
+# Regression check: top-level config_version must stay at top of file (never
+# appended into the last section or duplicated across consecutive switches).
+assert_eq "1" "$(grep -c '^config_version =' "$SETTINGS")" "s2_single_config_version"
+assert_contains "config_version =" "$(head -n 3 "$SETTINGS")" "s2_config_version_at_top"
 
 assert_contains "gtk-contained-dark.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s2_gtk_base_dark"
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s2_gtk3_prefer_dark_1"

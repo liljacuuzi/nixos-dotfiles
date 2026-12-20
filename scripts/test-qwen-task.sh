@@ -207,5 +207,62 @@ err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/sy
 assert_eq "1" "$rc" "test_restart_strata_timeout_rc"
 assert_contains "timed out" "${err,,}" "test_restart_strata_timeout_msg"
 
+# 12. test_show_opencode_session_slices_messages_and_tokens
+setup_env
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ] && [ "${2:-}" = "export" ] && [ "${3:-}" = "ses_xyz" ]; then
+  cat <<'JSON'
+{"info":{"id":"ses_xyz","outcome":"failed","tokens":{"input":180000,"output":1200,"reasoning":3000}},"messages":[{"id":"m1","type":"user","text":"first"},{"id":"m2","type":"assistant","content":[{"type":"text","text":"second"}]},{"id":"m3","type":"user","text":"third"},{"id":"m4","type":"assistant","content":[{"type":"reasoning","text":"thinking"},{"type":"text","text":"STATUS: NEED_HELP"},{"type":"error","message":"context exceeded"}]}]}
+JSON
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(run_target show ses_xyz 2 </dev/null)" || rc=$?
+assert_eq "0" "$rc" "test_show_opencode_rc"
+jq_rc=0
+echo "$out" | jq -e '.backend == "opencode" and .id == "ses_xyz" and .outcome == "failed" and .context_limit == 204800 and (.context_limit_ratio > 0.85) and (.messages | length == 2) and (.messages[1].text | contains("STATUS: NEED_HELP")) and (.messages[1].text | contains("context exceeded"))' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_show_opencode_json"
+
+# 13. test_show_opencode_missing_tokens_no_jq_error
+setup_env
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ] && [ "${2:-}" = "export" ] && [ "${3:-}" = "ses_notok" ]; then
+  printf '{"info":{"id":"ses_notok","outcome":"succeeded"},"messages":[]}\n'
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(run_target show ses_notok </dev/null)" || rc=$?
+assert_eq "0" "$rc" "test_show_opencode_missing_tokens_rc"
+jq_rc=0
+echo "$out" | jq -e '.backend == "opencode" and .id == "ses_notok" and .context_limit_ratio == null' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_show_opencode_missing_tokens_json"
+
+# 14. test_show_invalid_messages_arg_rejected
+setup_env
+rc=0
+err="$(run_target show ses_xyz abc </dev/null 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_show_invalid_messages_abc_rc"
+assert_contains "messages" "${err,,}" "test_show_invalid_messages_abc_msg"
+rc=0
+err="$(run_target show ses_xyz 0 </dev/null 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_show_invalid_messages_zero_rc"
+assert_contains "messages" "${err,,}" "test_show_invalid_messages_zero_msg"
+
+# 15. test_show_t3_thread_when_t3_running
+setup_env
+rc=0
+out="$(run_target show t-1 5 </dev/null)" || rc=$?
+assert_eq "0" "$rc" "test_show_t3_rc"
+t3_args="$(tr '\n' ' ' < "$TMP_DIR/logs/t3_args.txt")"
+assert_contains "thread show --messages 5 --json t-1" "$t3_args" "test_show_t3_args"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

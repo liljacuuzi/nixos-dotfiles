@@ -5,6 +5,7 @@ STRATA_URL="${STRATA_URL:-http://127.0.0.1:8081}"
 T3CODE_HOME="${T3CODE_HOME:-$HOME/.t3}"
 QWEN_PROVIDER="${QWEN_PROVIDER:-opencode}"
 QWEN_MODEL="${QWEN_MODEL:-strata/qwen4-35b-a3b-heretic-v3}"
+QWEN_CONTEXT_LIMIT="${QWEN_CONTEXT_LIMIT:-204800}"
 SUDO_BIN="${SUDO_BIN:-/run/wrappers/bin/sudo}"
 SYSTEMCTL_BIN="${SYSTEMCTL_BIN:-/run/current-system/sw/bin/systemctl}"
 STRATA_WAIT_TIMEOUT_S="${STRATA_WAIT_TIMEOUT_S:-180}"
@@ -17,7 +18,7 @@ Usage:
   qwen-task restart-strata
   qwen-task run --project <path> [--title <title>] <message | ->
   qwen-task reply <thread-or-session-id> <message | ->
-  qwen-task show <thread-id> [messages]
+  qwen-task show <thread-or-session-id> [messages]
 EOF
 }
 
@@ -265,11 +266,63 @@ cmd_show() {
   local thread_id="${1:-}"
   local messages="${2:-10}"
   if [ -z "$thread_id" ]; then
-    echo "qwen-task show: <thread-id> is required" >&2
+    echo "qwen-task show: <thread-or-session-id> is required" >&2
     usage
     return 1
   fi
-  t3 thread show --messages "$messages" --json "$thread_id"
+  if ! [[ "$messages" =~ ^[1-9][0-9]*$ ]]; then
+    echo "qwen-task show: messages must be a positive integer (got '$messages')" >&2
+    usage
+    return 1
+  fi
+
+  if [[ "$thread_id" != ses_* ]] && t3_origin_if_running >/dev/null; then
+    t3 thread show --messages "$messages" --json "$thread_id" </dev/null
+    return $?
+  fi
+
+  if ! command -v opencode >/dev/null 2>&1; then
+    echo "qwen-task show: T3 Code is stopped and opencode CLI is not on PATH" >&2
+    return 1
+  fi
+
+  local exported
+  if ! exported="$(opencode session export "$thread_id" </dev/null)"; then
+    echo "qwen-task show: failed to export OpenCode session '$thread_id'" >&2
+    return 1
+  fi
+
+  printf '%s' "$exported" | jq -c \
+    --argjson limit "$messages" \
+    --argjson ctx "$QWEN_CONTEXT_LIMIT" \
+    --arg fallback_id "$thread_id" \
+    '{
+      backend: "opencode",
+      id: (.info.id // $fallback_id),
+      outcome: (.info.outcome // "unknown"),
+      tokens: (.info.tokens // null),
+      context_limit: $ctx,
+      context_limit_ratio: (
+        if (.info.tokens != null) and ($ctx > 0) then
+          (((.info.tokens.input // 0) + (.info.tokens.output // 0) + (.info.tokens.reasoning // 0)) / $ctx)
+        else
+          null
+        end
+      ),
+      messages: (
+        (.messages // []) | .[-$limit:] | map({
+          id: (.id // null),
+          type: (.type // .info.role // null),
+          text: (
+            [
+              (.text // empty),
+              ((.content // [])[]? | select(.type == "text" or .type == "error") | (.text // .message // empty))
+            ] | join("\n")
+          ),
+          error: (.error // .info.error // null)
+        })
+      )
+    }'
 }
 
 cmd="${1:-}"

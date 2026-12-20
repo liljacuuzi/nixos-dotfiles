@@ -12,7 +12,7 @@ configuration {
 }
 
 * {
-    font:             "JetBrainsMono Nerd Font Propo 11";
+    font:             "Inter 11";
     background-color: @transparent;
     text-color:       @on-surface;
     margin:           0px;
@@ -53,7 +53,7 @@ message {
 textbox {
     background-color: @transparent;
     text-color:       inherit;
-    font:             "JetBrainsMono Nerd Font Propo Medium 10";
+    font:             "Inter Medium 10";
     vertical-align:   0.5;
     horizontal-align: 0.5;
 }
@@ -117,7 +117,7 @@ element selected.urgent {
 element-text {
     background-color: @transparent;
     text-color:       inherit;
-    font:             "JetBrainsMono Nerd Font Propo Medium 11";
+    font:             "Inter Medium 11";
     cursor:           inherit;
     vertical-align:   0.5;
     horizontal-align: 0.5;

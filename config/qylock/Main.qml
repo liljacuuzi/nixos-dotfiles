@@ -132,13 +132,9 @@ Rectangle {
     property string errorMessage: ""
     property string pendingAction: "" // "" = unlock, "powerOff", "reboot"
 
-    // Fonts
-    FontLoader {
-        id: customFont
-        source: "font/GoogleSans-VariableFont_GRAD,opsz,wght.ttf"
-    }
-
-    readonly property string sansFont: customFont.name !== "" ? customFont.name : "Roboto, Inter, sans-serif"
+    // Fonts: Inter for UI chrome, JetBrainsMono Nerd Font for clock digits
+    readonly property string sansFont: "Inter"
+    readonly property string monoFont: "JetBrainsMono Nerd Font"
 
     ListView {
         id: sessionHelper
@@ -254,7 +250,7 @@ Rectangle {
                 Text {
                     id: hText
                     text: Qt.formatTime(new Date(), "hh")
-                    font.family: root.sansFont
+                    font.family: root.monoFont
                     font.pixelSize: 140 * s
                     font.weight: Font.Bold
                     color: root.cOnSurface
@@ -263,7 +259,7 @@ Rectangle {
                 Text {
                     id: mText
                     text: Qt.formatTime(new Date(), "mm")
-                    font.family: root.sansFont
+                    font.family: root.monoFont
                     font.pixelSize: 140 * s
                     font.weight: Font.Bold
                     color: root.cOnSurfaceVariant

@@ -324,7 +324,10 @@ if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ]; then
     cat << EOF > "$XSETTINGS_CONF"
 Net/ThemeName "$NEXT_THEME"
 Net/IconThemeName "Papirus-Dark"
-Gtk/CursorThemeName "Adwaita"
+Gtk/FontName "Inter 10"
+Gtk/CursorThemeName "Bibata-Modern-Classic"
+Gtk/CursorThemeSize 24
+Xft/DPI 147456
 EOF
 
     if [ "$DRY_SYSTEM" != "1" ]; then

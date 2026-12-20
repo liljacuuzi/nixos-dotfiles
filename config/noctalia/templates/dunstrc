@@ -34,7 +34,7 @@
     idle_threshold = 120
 
     ### Text ###
-    font = JetBrainsMono Nerd Font Propo 10.5
+    font = Inter 10.5
     line_height = 3
     markup = full
     format = "<span weight='bold' size='105%'>%s</span>\n<span alpha='80%'>%b</span>"

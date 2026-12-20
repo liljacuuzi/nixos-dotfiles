@@ -11,7 +11,7 @@ configuration {
 }
 
 * {
-    font:             "JetBrainsMono Nerd Font Propo 10";
+    font:             "Inter 10";
     background-color: @transparent;
     text-color:       @on-surface;
     margin:           0px;
@@ -53,7 +53,7 @@ prompt {
     enabled:          true;
     background-color: @transparent;
     text-color:       @primary;
-    font:             "JetBrainsMono Nerd Font Propo SemiBold 11";
+    font:             "Inter SemiBold 11";
     vertical-align:   0.5;
 }
 

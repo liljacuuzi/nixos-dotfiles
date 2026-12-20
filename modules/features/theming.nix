@@ -80,11 +80,24 @@
       };
     };
 
+    # Global cursor theme (consistent across Wayland/Umbriel, X11/OXWM, GTK, Qt, Electron)
+    home.pointerCursor = {
+      package = pkgs.bibata-cursors;
+      name = "Bibata-Modern-Classic";
+      size = 24;
+      gtk.enable = true;
+      x11.enable = true;
+    };
+
     # Icon & GTK theme configuration
     # Noctalia owns the GTK theme selection (adw-gtk3 / adw-gtk3-dark via its
     # gtk templates' apply.sh), so no hardcoded gtk.theme.name here.
     gtk = {
       enable = true;
+      font = {
+        name = "Inter";
+        size = 10;
+      };
       iconTheme = {
         name = "Papirus-Dark";
         package = pkgs.papirus-icon-theme;
@@ -98,6 +111,10 @@
     # ([theme].sync_color_scheme + gtk apply.sh); HM must not clobber them.
     dconf.settings."org/gnome/desktop/interface" = {
       icon-theme = "Papirus-Dark";
+      font-name = "Inter 10";
+      monospace-font-name = "JetBrainsMono Nerd Font 10";
+      cursor-theme = "Bibata-Modern-Classic";
+      cursor-size = 24;
     };
 
     # Global Qt5 & Qt6 Material You palette via qt5ct / qt6ct
@@ -105,19 +122,31 @@
     qt = {
       enable = true;
       platformTheme.name = "qtct";
-      qt5ctSettings.Appearance = {
-        style = "Fusion";
-        custom_palette = true;
-        color_scheme_path = "${config.home.homeDirectory}/.config/qt5ct/colors/noctalia.conf";
-        icon_theme = "Papirus-Dark";
-        standard_dialogs = "gtk3";
+      qt5ctSettings = {
+        Appearance = {
+          style = "Fusion";
+          custom_palette = true;
+          color_scheme_path = "${config.home.homeDirectory}/.config/qt5ct/colors/noctalia.conf";
+          icon_theme = "Papirus-Dark";
+          standard_dialogs = "gtk3";
+        };
+        Fonts = {
+          general = "\"Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
+          fixed = "\"JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
+        };
       };
-      qt6ctSettings.Appearance = {
-        style = "Fusion";
-        custom_palette = true;
-        color_scheme_path = "${config.home.homeDirectory}/.config/qt6ct/colors/noctalia.conf";
-        icon_theme = "Papirus-Dark";
-        standard_dialogs = "gtk3";
+      qt6ctSettings = {
+        Appearance = {
+          style = "Fusion";
+          custom_palette = true;
+          color_scheme_path = "${config.home.homeDirectory}/.config/qt6ct/colors/noctalia.conf";
+          icon_theme = "Papirus-Dark";
+          standard_dialogs = "gtk3";
+        };
+        Fonts = {
+          general = "\"Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
+          fixed = "\"JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
+        };
       };
     };
 

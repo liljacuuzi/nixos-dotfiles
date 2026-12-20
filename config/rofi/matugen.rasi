@@ -7,7 +7,7 @@
 @import "~/.cache/matugen/rofi-colors.rasi"
 
 * {
-    font:             "JetBrainsMono Nerd Font Propo 11";
+    font:             "Inter 11";
     background-color: @transparent;
     text-color:       @on-surface;
     margin:           0px;
@@ -52,7 +52,7 @@ textbox-prompt-colon {
     padding:          0px 2px 0px 0px;
     background-color: @transparent;
     text-color:       @primary;
-    font:             "JetBrainsMono Nerd Font Propo SemiBold 12";
+    font:             "Inter SemiBold 12";
     vertical-align:   0.5;
 }
 
@@ -184,7 +184,7 @@ button {
     border-radius:    999px;
     background-color: @surface-container-high;
     text-color:       @on-surface-variant;
-    font:             "JetBrainsMono Nerd Font Propo Medium 10";
+    font:             "Inter Medium 10";
     cursor:           pointer;
     horizontal-align: 0.5;
     vertical-align:   0.5;

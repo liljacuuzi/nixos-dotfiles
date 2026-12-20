@@ -582,7 +582,7 @@ in
       appearance = {
         scheme = "Synced";
         theme_mode = "dark";
-        font_family = "JetBrainsMono Nerd Font";
+        font_family = "Inter";
         hide_logo = false;
         power_buttons_position = "bottom-right";
         wallpaper = {
@@ -617,6 +617,7 @@ in
   services.greetd.settings.default_session.command =
     "${lib.getExe' pkgs.coreutils "env"} "
     + lib.optionalString config.hardware.nvidia.prime.offload.enable "WLR_DRM_DEVICES=/dev/dri/intel-igpu "
+    + "XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24 "
     + "XDG_DATA_DIRS=${config.services.displayManager.sessionData.desktops}/share "
     + "${noctaliaGreeterWrapped}/bin/noctalia-greeter-session";
 

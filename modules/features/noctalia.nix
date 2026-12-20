@@ -40,6 +40,9 @@
     # MOZ_ENABLE_WAYLAND=0 globally for OXWM/X11).
     systemd.user.services.umbriel.environment = {
       MOZ_ENABLE_WAYLAND = "1";
+      NIXOS_OZONE_WL = "1";
+      XCURSOR_THEME = "Bibata-Modern-Classic";
+      XCURSOR_SIZE = "24";
     } // lib.optionalAttrs config.hardware.nvidia.prime.offload.enable {
       WLR_DRM_DEVICES = "/dev/dri/intel-igpu";
     };
@@ -57,7 +60,7 @@
       checkConfig = true;
       settings = {
         shell = {
-          font_family = "JetBrainsMono Nerd Font";
+          font_family = "Inter";
           umbriel_overview_type_to_launch_enabled = true;
           greeter_sync.auto_sync = true;
         };
@@ -270,6 +273,10 @@
         input = {
           keyboard.numlock_toggle = true;
           focus.follows_mouse = "sloppy";
+          cursor = {
+            theme = "Bibata-Modern-Classic";
+            size = 24;
+          };
         };
 
         layout = {

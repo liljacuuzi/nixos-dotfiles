@@ -161,11 +161,21 @@ in
     LIBVA_DRIVER_NAME = "iHD";         # Explicit Mesa VA-API driver
   };
 
-  fonts.packages = with pkgs; [
-    liberation_ttf
-    nerd-fonts.jetbrains-mono
-    nerd-fonts.symbols-only
-  ];
+  fonts = {
+    packages = with pkgs; [
+      inter
+      liberation_ttf
+      nerd-fonts.jetbrains-mono
+      nerd-fonts.symbols-only
+      noto-fonts-color-emoji
+      noto-fonts-cjk-sans
+    ];
+    fontconfig.defaultFonts = {
+      sansSerif = [ "Inter" "Noto Sans CJK SC" "Noto Color Emoji" ];
+      monospace = [ "JetBrainsMono Nerd Font" "Noto Color Emoji" ];
+      emoji = [ "Noto Color Emoji" ];
+    };
+  };
 
   environment.systemPackages = with pkgs; [
     featherpad

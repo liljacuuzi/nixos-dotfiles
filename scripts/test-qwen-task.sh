@@ -148,5 +148,64 @@ assert_contains "--session" "$oc_args" "test_reply_opencode_session_flag"
 assert_contains "ses_abc123" "$oc_args" "test_reply_opencode_session_id"
 assert_contains "$REPLY_MSG" "$oc_args" "test_reply_opencode_msg_verbatim"
 
+# 9. test_restart_strata_ok_after_poll
+setup_env
+cat > "$TMP_DIR/bin/sudo" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$@" > "$TMP_DIR/logs/sudo_args.txt"
+exit 0
+EOF
+cat > "$TMP_DIR/bin/curl" <<EOF
+#!/usr/bin/env bash
+count_file="$TMP_DIR/logs/curl_count.txt"
+n=0
+if [ -f "\$count_file" ]; then n="\$(cat "\$count_file")"; fi
+n=\$((n + 1))
+printf '%s' "\$n" > "\$count_file"
+if [ "\$n" -eq 1 ]; then
+  printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+else
+  printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+fi
+EOF
+chmod +x "$TMP_DIR/bin/sudo" "$TMP_DIR/bin/curl"
+rc=0
+out="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" STRATA_WAIT_TIMEOUT_S=5 STRATA_POLL_INTERVAL_S=0 run_target restart-strata)" || rc=$?
+assert_eq "0" "$rc" "test_restart_strata_ok_after_poll_rc"
+jq_rc=0
+echo "$out" | jq -e '.strata == "ok" and .restarted == true and .model == "qwen4-35b-a3b-heretic-v3"' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_restart_strata_ok_after_poll_json"
+sudo_args="$(tr '\n' ' ' < "$TMP_DIR/logs/sudo_args.txt" 2>/dev/null || true)"
+assert_contains "-n /run/current-system/sw/bin/systemctl restart strata.service" "$sudo_args" "test_restart_strata_sudo_args"
+
+# 10. test_restart_strata_sudo_denied
+setup_env
+cat > "$TMP_DIR/bin/sudo" <<'EOF'
+#!/usr/bin/env bash
+echo "sudo: a password is required" >&2
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/sudo"
+rc=0
+err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" STRATA_WAIT_TIMEOUT_S=2 STRATA_POLL_INTERVAL_S=0 run_target restart-strata 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_restart_strata_sudo_denied_rc"
+assert_contains "restart" "${err,,}" "test_restart_strata_sudo_denied_msg"
+
+# 11. test_restart_strata_timeout
+setup_env
+cat > "$TMP_DIR/bin/sudo" <<'EOF'
+#!/usr/bin/env bash
+exit 0
+EOF
+cat > "$TMP_DIR/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+EOF
+chmod +x "$TMP_DIR/bin/sudo" "$TMP_DIR/bin/curl"
+rc=0
+err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" STRATA_WAIT_TIMEOUT_S=1 STRATA_POLL_INTERVAL_S=0 run_target restart-strata 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_restart_strata_timeout_rc"
+assert_contains "timed out" "${err,,}" "test_restart_strata_timeout_msg"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

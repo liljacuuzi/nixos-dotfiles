@@ -5,11 +5,16 @@ STRATA_URL="${STRATA_URL:-http://127.0.0.1:8081}"
 T3CODE_HOME="${T3CODE_HOME:-$HOME/.t3}"
 QWEN_PROVIDER="${QWEN_PROVIDER:-opencode}"
 QWEN_MODEL="${QWEN_MODEL:-strata/qwen4-35b-a3b-heretic-v3}"
+SUDO_BIN="${SUDO_BIN:-/run/wrappers/bin/sudo}"
+SYSTEMCTL_BIN="${SYSTEMCTL_BIN:-/run/current-system/sw/bin/systemctl}"
+STRATA_WAIT_TIMEOUT_S="${STRATA_WAIT_TIMEOUT_S:-180}"
+STRATA_POLL_INTERVAL_S="${STRATA_POLL_INTERVAL_S:-2}"
 
 usage() {
   cat >&2 <<'EOF'
 Usage:
   qwen-task health
+  qwen-task restart-strata
   qwen-task run --project <path> [--title <title>] <message | ->
   qwen-task reply <thread-or-session-id> <message | ->
   qwen-task show <thread-id> [messages]
@@ -227,6 +232,35 @@ cmd_reply() {
   return "$rc"
 }
 
+cmd_restart_strata() {
+  local sudo_err=""
+  if ! sudo_err="$("$SUDO_BIN" -n "$SYSTEMCTL_BIN" restart strata.service 2>&1)"; then
+    echo "qwen-task restart-strata: failed to restart strata.service via sudo: ${sudo_err:-permission denied}" >&2
+    return 1
+  fi
+
+  local deadline=$((SECONDS + STRATA_WAIT_TIMEOUT_S))
+  local model=""
+  while true; do
+    if model="$(check_strata 2>/dev/null)"; then
+      jq -nc \
+        --arg strata "ok" \
+        --arg model "$model" \
+        '{strata: $strata, restarted: true, model: $model}'
+      return 0
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      echo "qwen-task restart-strata: timed out after ${STRATA_WAIT_TIMEOUT_S}s waiting for Strata to load" >&2
+      return 1
+    fi
+    if [ "$STRATA_POLL_INTERVAL_S" = "0" ]; then
+      sleep 0.05
+    else
+      sleep "$STRATA_POLL_INTERVAL_S"
+    fi
+  done
+}
+
 cmd_show() {
   local thread_id="${1:-}"
   local messages="${2:-10}"
@@ -244,6 +278,9 @@ shift || true
 case "$cmd" in
   health)
     check_health
+    ;;
+  restart-strata)
+    cmd_restart_strata "$@"
     ;;
   run)
     cmd_run "$@"

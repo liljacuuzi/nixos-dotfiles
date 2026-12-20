@@ -224,6 +224,8 @@
 
         # idle.behavior is owned by profile-oled.
 
+        audio.enable_screenshot_sounds = false;
+
         notification = {
           background_opacity = 0.75;
           colorize_icons = true;
@@ -378,6 +380,14 @@
             blur_optimized = true;
           }
           {
+            # Real live frosted-glass backdrop blur behind terminals (blurs windows
+            # underneath too, not only the wallpaper, matching macOS Terminal).
+            match.app_id = [ "^foot$" "^footclient$" "^[Ss]t$" "^st-256color$" ];
+            blur = true;
+            blur_optimized = false;
+            blur_ignore_alpha = 0.0;
+          }
+          {
             match.app_id = "^dev.noctalia.Noctalia$";
             default_floating = true;
           }
@@ -439,9 +449,8 @@
           "Mod+W" = { action = "spawn noctalia msg panel-toggle wallpaper"; repeat = false; };
           "Mod+M" = { action = "spawn noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
           "Mod+Alt+M" = { action = "spawn noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
-          "Mod+S" = { action = "spawn noctalia msg screenshot-region"; repeat = false; };
+          "Mod+S" = { action = "spawn noctalia msg screenshot-annotate"; repeat = false; };
           "Mod+Shift+S" = { action = "spawn noctalia msg screenshot-fullscreen"; repeat = false; };
-          "Mod+Shift+P" = { action = "spawn noctalia msg screenshot-annotate"; repeat = false; };
           "Mod+Shift+L" = { action = "spawn noctalia msg session lock"; repeat = false; };
           "Mod+Shift+Slash" = { action = "cheatsheet-toggle"; repeat = false; };
           "Alt+Tab" = "spawn noctalia msg window-switcher hold";

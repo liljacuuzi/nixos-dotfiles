@@ -106,7 +106,7 @@ in
           {
             match = "class_g = 'St' || class_g = 'st-256color'";
             blur-background = true;
-            corner-radius = 0;
+            corner-radius = 10;
           },
           {
             match = "class_g = 'Rofi'";

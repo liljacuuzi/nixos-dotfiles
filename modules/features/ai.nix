@@ -213,7 +213,6 @@
     environment.systemPackages = [
       strata-q4-lite
       strata-control
-      pkgs.llama-cpp-vulkan
     ];
 
     # Don't start these at boot: CUDA init pins the dGPU's PCIe link in D0 even
@@ -232,7 +231,6 @@
     my.power.batteryStopUserServices = [
       "antigravity-cli-daemon.service"
       "agy-acp.service"
-      "humanizer.service"
       "t3code.service"
     ];
 
@@ -357,29 +355,6 @@
       ];
       text = builtins.readFile ../../scripts/qwen-task.sh;
     };
-
-    # --- Humanizer CLI (`hz`) for splitting & rewriting long .txt/.md/.docx documents ---
-    humanizer-cli = pkgs.python3Packages.buildPythonApplication {
-      pname = "humanize-model";
-      version = "0.1.0";
-      pyproject = true;
-
-      src = pkgs.fetchFromGitHub {
-        owner = "sgaofen";
-        repo = "humanizer-local-model";
-        rev = "7dd4be90cb3acb2e5d18aeea5837f888d2bb2d52";
-        hash = "sha256-mHllTLGrXUCKqKyJrS5iuwPqODMdeJhMCybZyBJewe0=";
-      };
-
-      build-system = [ pkgs.python3Packages.setuptools ];
-      dependencies = [ pkgs.python3Packages.python-docx ];
-      doCheck = false;
-
-      postPatch = ''
-        substituteInPlace humanizer/hz.py \
-          --replace-fail 'SERVER_URL = "http://127.0.0.1:8080"' 'SERVER_URL = "http://127.0.0.1:8082"'
-      '';
-    };
   in
   {
     home.packages = [
@@ -387,7 +362,6 @@
       t3code-cli
       pkgs.opencode
       qwen-task
-      humanizer-cli
       inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
     ];
 
@@ -423,31 +397,6 @@
               };
               modalities = {
                 input = [ "text" "image" ];
-                output = [ "text" ];
-              };
-            };
-          };
-        };
-        humanizer = {
-          npm = "@ai-sdk/openai-compatible";
-          name = "Humanizer (Local Gemma4 12B)";
-          options = {
-            baseURL = "http://127.0.0.1:8082/v1";
-            apiKey = "humanizer-local";
-          };
-          models = {
-            "humanizer-12b" = {
-              name = "Humanizer 12B Q8_0 (Local)";
-              # Advertise 65536 context to OpenCode so its coding-agent system prompt +
-              # tool schemas don't trip immediate auto-compaction on turn 1; llama-server's
-              # built-in humanizer Jinja template strips system/tool messages and runs the
-              # actual draft within -c 8192.
-              limit = {
-                context = 65536;
-                output = 4096;
-              };
-              modalities = {
-                input = [ "text" ];
                 output = [ "text" ];
               };
             };
@@ -492,42 +441,6 @@
       t3-status       = "systemctl --user status t3code.service --no-pager";
       acp-start        = "systemctl --user start agy-acp.service && echo 'AGY ACP WebSocket bridge active (ws://<tailscale-ip>:8765)'";
       acp-stop         = "systemctl --user stop agy-acp.service && echo 'AGY ACP WebSocket bridge stopped'";
-      humanizer-start  = "systemctl --user start humanizer.service && echo 'Humanizer server active (http://127.0.0.1:8082/v1 — model: humanizer/humanizer-12b)'";
-      humanizer-stop   = "systemctl --user stop humanizer.service && echo 'Humanizer server stopped'";
-      humanizer-status = "systemctl --user status humanizer.service --no-pager";
-    };
-
-    # On-demand llama.cpp Vulkan server for jialinyyzz/humanizer (Gemma 4 12B Q8_0).
-    # Exposes an OpenAI-compatible endpoint on :8082/v1 for OpenCode / T3 Code
-    # (`humanizer/humanizer-12b`). Uses the GGUF's built-in chat template (--jinja)
-    # and sampling defaults (temp 1.0, top_p 0.95, top_k 0, min_p 0, repeat_penalty 1.0).
-    # Note: stop strata.service first if you want full RTX 5060 GPU offload (~6-7 GiB VRAM).
-    systemd.user.services.humanizer = {
-      Unit = {
-        Description = "Humanizer local LLM server (jialinyyzz/humanizer 12B Q8_0 via llama-server)";
-        After = [ "network.target" ];
-        StartLimitIntervalSec = 0;
-      };
-      Service = {
-        Type = "simple";
-        Environment = [
-          "LD_LIBRARY_PATH=/run/opengl-driver/lib"
-          "VK_DRIVER_FILES=/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json"
-        ];
-        ExecStartPre = "${pkgs.writeShellScript "humanizer-check-gguf" ''
-          set -euo pipefail
-          if [ ! -f "$HOME/.local/share/humanizer/humanizer-12b-Q8_0.gguf" ]; then
-            echo "humanizer: required GGUF not found at $HOME/.local/share/humanizer/humanizer-12b-Q8_0.gguf" >&2
-            exit 1
-          fi
-        ''}";
-        ExecStart = "${pkgs.llama-cpp-vulkan}/bin/llama-server -m %h/.local/share/humanizer/humanizer-12b-Q8_0.gguf --alias humanizer-12b -c 8192 -np 1 -t 8 -tb 12 --fit on --jinja --host 127.0.0.1 --port 8082";
-        Restart = "on-failure";
-        RestartSec = "5s";
-        TimeoutStopSec = "15s";
-        StandardOutput = "journal";
-        StandardError = "journal";
-      };
     };
 
     # Declarative Antigravity remote-control daemon (on-demand via remote-start / remote-stop; stopped by battery-mode if left running)

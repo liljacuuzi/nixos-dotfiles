@@ -235,6 +235,20 @@
       "humanizer.service"
       "t3code.service"
     ];
+
+    # Allow qwen-task restart-strata to recover from Strata's 10-minute crash-loop /
+    # fatal-GPU circuit breaker (HTTP 503) without prompting for a sudo password.
+    security.sudo.extraRules = [
+      {
+        users = [ config.my.user.name ];
+        commands = [
+          {
+            command = "/run/current-system/sw/bin/systemctl restart strata.service";
+            options = [ "NOPASSWD" ];
+          }
+        ];
+      }
+    ];
   };
 
   flake.modules.homeManager.ai = { config, pkgs, lib, ... }:
@@ -378,9 +392,11 @@
     ];
 
     # Global Antigravity skill teaching Neon High to delegate plan tasks sequentially
-    # to fresh local Qwen4 threads in T3 Code via `qwen-task`.
-    home.file.".gemini/config/skills/qwen-executor/SKILL.md".source =
-      ../../config/antigravity/skills/qwen-executor/SKILL.md;
+    # to fresh local Qwen4 threads via `qwen-task` (SKILL.md + on-demand recovery.md / browser-tasks.md).
+    home.file.".gemini/config/skills/qwen-executor" = {
+      source = ../../config/antigravity/skills/qwen-executor;
+      recursive = true;
+    };
 
     # Declarative OpenCode configuration wiring local Strata (Qwen4-35B-A3B Heretic v3, 200K context).
     # OpenRouter is configured imperatively via `opencode auth login` (saved in ~/.local/share/opencode/auth.json)

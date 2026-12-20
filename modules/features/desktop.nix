@@ -37,12 +37,12 @@ in
     autoRepeatInterval = 35;
     windowManager.oxwm.enable = true;
 
-    dpi = 144; # 150% scaling (96 is default 100%)
+    dpi = config.my.display.dpi; # 150% scaling (96 is default 100%)
     # This avoids the xrandr issue with oxwm, keep this until oxwm fixes it
     displayManager.sessionCommands = ''
-      # Allow local root and smalldog to interact with X11 (required for systemd battery/AC hooks and rustdesk --server)
+      # Allow local root and the primary user to interact with X11 (required for systemd battery/AC hooks and rustdesk --server)
       ${pkgs.xhost}/bin/xhost +SI:localuser:root || true
-      ${pkgs.xhost}/bin/xhost +SI:localuser:smalldog || true
+      ${pkgs.xhost}/bin/xhost +SI:localuser:${config.my.user.name} || true
 
       sleep 2
       ${pkgs.xrandr}/bin/xrandr --auto
@@ -206,7 +206,7 @@ in
   ];
 };
 
-  flake.modules.homeManager.desktop = { config, pkgs, ... }:
+  flake.modules.homeManager.desktop = { config, lib, pkgs, ... }:
 let
   # Volume notification package
   volume-notify = pkgs.writeShellApplication {
@@ -434,14 +434,16 @@ let
   # Media control CLI (hardware keys, Super+Alt shortcuts, on-demand status)
   media-notify = pkgs.writeShellApplication {
     name = "media-notify";
-    runtimeInputs = with pkgs; [
-      playerctl
-      config.programs.wnpcli.package
-      dunst
-      libnotify
-      curl
-      coreutils
-    ];
+    runtimeInputs = with pkgs; [ playerctl ]
+      # wnpcli lives in browsers.nix; only pull in its package when enabled so
+      # desktop evaluates cleanly without the browsers module.
+      ++ lib.optionals (config.programs.wnpcli.enable or false) [ config.programs.wnpcli.package ]
+      ++ [
+        dunst
+        libnotify
+        curl
+        coreutils
+      ];
     text = ''
       # Throttle: ignore calls closer than ~90 ms
       state="/tmp/media-notify.throttle"
@@ -657,14 +659,16 @@ let
   # Event-driven MPRIS watcher: sends M3 Dunst cards on track change & play/pause (0% idle CPU)
   music-notify-daemon = pkgs.writeShellApplication {
     name = "music-notify-daemon";
-    runtimeInputs = with pkgs; [
-      playerctl
-      config.programs.wnpcli.package
-      dunst
-      libnotify
-      curl
-      coreutils
-    ];
+    runtimeInputs = with pkgs; [ playerctl ]
+      # wnpcli lives in browsers.nix; only pull in its package when enabled so
+      # desktop evaluates cleanly without the browsers module.
+      ++ lib.optionals (config.programs.wnpcli.enable or false) [ config.programs.wnpcli.package ]
+      ++ [
+        dunst
+        libnotify
+        curl
+        coreutils
+      ];
     text = ''
       cache_dir="''${XDG_CACHE_HOME:-$HOME/.cache}/music-notify"
       mkdir -p "$cache_dir"

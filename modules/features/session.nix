@@ -3,6 +3,10 @@
   flake.modules.nixos.session = { config, lib, pkgs, ... }:
 
 let
+  user = config.my.user.name;
+  dotfiles = config.my.user.dotfilesDir;
+  primaryOut = config.my.display.primary;
+
   noctaliaGreeterRaw = inputs.noctalia-greeter.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
   # Wrap noctalia-greeter so X11 xsessions (oxwm, awesome) boot through NixOS's
@@ -68,7 +72,7 @@ EOF
   };
 
   # Fallback wallpaper for SilentSDDM (matches themeswitch default)
-  defaultSddmWallpaper = "/home/smalldog/nixos-dotfiles/walls/tokyo-text.png";
+  defaultSddmWallpaper = "${dotfiles}/walls/tokyo-text.png";
 
   # Dynamic Matugen SilentSDDM theme (Material You)
   silentSDDMTheme = pkgs.stdenv.mkDerivation {
@@ -575,10 +579,10 @@ in
   services.displayManager.noctalia-greeter = {
     enable = true;
     package = noctaliaGreeterWrapped;
-    passwordless-sync-users = [ "smalldog" ];
+    passwordless-sync-users = [ user ];
     settings = {
       session.default = "umbriel";
-      user.default = "smalldog";
+      user.default = user;
       appearance = {
         scheme = "Synced";
         theme_mode = "dark";
@@ -590,10 +594,10 @@ in
           blur = 0.75;
           tint = 0.35;
         };
-        # Noctalia Sync writes per-output [appearance.wallpapers."eDP-1"] without blur/tint,
-        # which does not inherit [appearance.wallpaper]; set them here so they merge
-        # with the synced path.
-        wallpapers."eDP-1" = {
+        # Noctalia Sync writes per-output [appearance.wallpapers."<primary>"] without
+        # blur/tint, which does not inherit [appearance.wallpaper]; set them here so
+        # they merge with the synced path.
+        wallpapers.${primaryOut} = {
           fill_mode = "crop";
           blur = 0.75;
           tint = 0.35;
@@ -606,7 +610,7 @@ in
       };
       output = {
         use_synced_settings = true;
-        scale = 1.5;
+        scale = config.my.display.scale;
       };
       # idle.timeout is owned by profile-oled.
     };
@@ -641,9 +645,9 @@ in
     };
   };
 
-  # Shared cache for Matugen SilentSDDM template and wallpaper (accessible by SDDM and writable by smalldog)
+  # Shared cache for Matugen SilentSDDM template and wallpaper (accessible by SDDM and writable by the primary user)
   systemd.tmpfiles.rules = [
-    "d /var/cache/matugen-sddm 0755 smalldog users -"
+    "d /var/cache/matugen-sddm 0755 ${user} users -"
   ];
 
   # Seed initial fallback wallpaper and configuration if /var/cache/matugen-sddm is empty
@@ -652,15 +656,15 @@ in
     if [ ! -f /var/cache/matugen-sddm/wallpaper.png ]; then
       cp -f ${defaultSddmWallpaper} /var/cache/matugen-sddm/wallpaper.png 2>/dev/null || true
     fi
-    if [ -f /home/smalldog/.cache/matugen/silent.conf ]; then
-      cp -f /home/smalldog/.cache/matugen/silent.conf /var/cache/matugen-sddm/silent.conf 2>/dev/null || true
+    if [ -f /home/${user}/.cache/matugen/silent.conf ]; then
+      cp -f /home/${user}/.cache/matugen/silent.conf /var/cache/matugen-sddm/silent.conf 2>/dev/null || true
     elif [ ! -f /var/cache/matugen-sddm/silent.conf ]; then
       cp -f ${silentSDDMTheme}/share/sddm/themes/silent/configs/default.conf /var/cache/matugen-sddm/silent.conf 2>/dev/null || true
       sed -i 's|background = .*|background = "matugen.png"|g' /var/cache/matugen-sddm/silent.conf 2>/dev/null || true
     fi
     chmod 755 /var/cache/matugen-sddm
     chmod 644 /var/cache/matugen-sddm/* 2>/dev/null || true
-    chown -R smalldog:users /var/cache/matugen-sddm 2>/dev/null || true
+    chown -R ${user}:users /var/cache/matugen-sddm 2>/dev/null || true
   '';
 
   # PAM service for qylock (Quickshell PamContext)

@@ -1,7 +1,7 @@
 {
-  flake.modules.nixos.core = { pkgs, ... }:
+  flake.modules.nixos.core = { config, pkgs, ... }:
     {
-      networking.hostName = "nixos-laptop";
+      networking.hostName = config.my.host.name;
       time.timeZone = "America/Vancouver";
       i18n.defaultLocale = "en_CA.UTF-8";
 
@@ -11,9 +11,12 @@
       nix.settings = {
         substituters = [
           "https://cache.nixos.org"
+          # CachyOS Attic cache (pinned CachyOS kernel & friends)
+          "https://attic.xuyh0120.win/lantian"
         ];
         trusted-public-keys = [
           "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+          "lantian:EeAUQ+W+6r7EtwnmYjeVwx5kOGEBpjlBfPlzGlTNvHc="
         ];
         experimental-features = [ "nix-command" "flakes" ];
         auto-optimise-store = true;
@@ -23,7 +26,7 @@
       security.polkit.enable = true;
 
       # Define a user account. Don't forget to set a password with 'passwd'.
-      users.users.smalldog = {
+      users.users.${config.my.user.name} = {
         isNormalUser = true;
         linger = true;
         shell = pkgs.zsh;
@@ -36,7 +39,7 @@
 
       security.sudo.extraRules = [
         {
-          users = [ "smalldog" ];
+          users = [ config.my.user.name ];
           commands = [
             { command = "/run/current-system/sw/bin/nixos-rebuild"; options = [ "NOPASSWD" ]; }
           ];
@@ -78,7 +81,7 @@
 
       programs.nh = {
         enable = true;
-        flake = "/home/smalldog/nixos-dotfiles";
+        flake = config.my.user.dotfilesDir;
         clean = {
           enable = true;
           extraArgs = "--keep-since 7d --keep 3";
@@ -91,10 +94,10 @@
       system.stateVersion = "26.05";
     };
 
-  flake.modules.homeManager.core = { pkgs, ... }:
+  flake.modules.homeManager.core = { config, pkgs, ... }:
     {
-      home.username = "smalldog";
-      home.homeDirectory = "/home/smalldog";
+      home.username = config.my.user.name;
+      home.homeDirectory = "/home/${config.my.user.name}";
       home.stateVersion = "26.05";
       # Both nixpkgs (nixos-unstable) and home-manager (master) track unstable,
       # but nixos-unstable bumps its release number a few days before home-manager's release.json.
@@ -102,8 +105,8 @@
 
       programs.zsh.shellAliases = {
         btw = "echo i use nixos btw";
-        nrs = "sudo nixos-rebuild switch --flake \"$HOME/nixos-dotfiles#nixos-laptop\"";
-        nrsu = "sudo nixos-rebuild switch --flake \"$HOME/nixos-dotfiles#nixos-laptop\" --upgrade";
+        nrs = "sudo nixos-rebuild switch --flake \"${config.my.user.dotfilesDir}#$(hostname)\"";
+        nrsu = "sudo nixos-rebuild switch --flake \"${config.my.user.dotfilesDir}#$(hostname)\" --upgrade";
         sncgd = "sudo nix-collect-garbage -d";
         ncg = "nix-collect-garbage";
       };

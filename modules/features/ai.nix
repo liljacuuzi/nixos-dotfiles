@@ -1,10 +1,10 @@
 { inputs, ... }:
 
 {
-  flake.modules.nixos.ai = { lib, pkgs, ... }:
+  flake.modules.nixos.ai = { lib, config, pkgs, ... }:
 
   let
-    strataModelDir = "/home/smalldog/.local/share/strata/models/qwen4-35b-a3b-heretic-v3";
+    strataModelDir = "/home/${config.my.user.name}/.local/share/strata/models/qwen4-35b-a3b-heretic-v3";
     strataTrunkPath = "${strataModelDir}/qwen4-heretic-v3-ud-iq4_xs-trunk40.gguf";
     strataPackDir = "${strataModelDir}/pack";
     strataProfilePath = "${strataModelDir}/expert-profile-40x256.bin";
@@ -190,7 +190,7 @@
       after = [ "network.target" ];
       serviceConfig = {
         Type = "simple";
-        User = "smalldog";
+        User = config.my.user.name;
         Group = "users";
         StateDirectory = "strata";
         WorkingDirectory = "/var/lib/strata";
@@ -237,7 +237,7 @@
     ];
   };
 
-  flake.modules.homeManager.ai = { pkgs, lib, ... }:
+  flake.modules.homeManager.ai = { config, pkgs, lib, ... }:
 
   let
     # --- Koharu (ML-powered local-first manga translation suite) ---
@@ -388,7 +388,7 @@
     xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       skills = [
-        "/home/smalldog/.gemini/config/plugins/browse/skills"
+        "${config.home.homeDirectory}/.gemini/config/plugins/browse/skills"
       ];
       provider = {
         strata = {
@@ -442,7 +442,7 @@
 
     # On-demand T3 Code server for iPhone (T3 Code Mobile) & browser over Tailscale HTTPS.
     # Not auto-started at boot or AC plug-in; stopped automatically by battery-mode.service.
-    # Binds locally on 127.0.0.1:3773 and exposes https://nixos-laptop.tail900a7d.ts.net
+    # Binds locally on 127.0.0.1:3773 and exposes https://${config.my.host.name}.tail900a7d.ts.net
     # exclusively to your tailnet via Tailscale Serve (zero public Wi-Fi exposure).
     systemd.user.services.t3code = {
       Unit = {
@@ -454,7 +454,7 @@
         Type = "simple";
         WorkingDirectory = "%h";
         Environment = [
-          "PATH=%h/.gemini/antigravity-cli/bin:/run/wrappers/bin:/etc/profiles/per-user/smalldog/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin"
+          "PATH=%h/.gemini/antigravity-cli/bin:/run/wrappers/bin:/etc/profiles/per-user/${config.my.user.name}/bin:/nix/var/nix/profiles/default/bin:/run/current-system/sw/bin"
           "T3CODE_PORT=3773"
         ];
         ExecStart = "${t3code-cli}/bin/t3 serve --tailscale-serve --port 3773";
@@ -470,7 +470,7 @@
     # AI assistant shell aliases (remote/tailscale/syncthing aliases live in the
     # networking feature module; base shell aliases live in the shell feature module)
     programs.zsh.shellAliases = {
-      t3-start        = "systemctl --user start t3code.service && echo 'T3 Code server active (https://nixos-laptop.tail900a7d.ts.net — run t3-pair for iPhone QR)'";
+      t3-start        = "systemctl --user start t3code.service && echo 'T3 Code server active (https://${config.my.host.name}.tail900a7d.ts.net — run t3-pair for iPhone QR)'";
       t3-stop         = "systemctl --user stop t3code.service && echo 'T3 Code server stopped'";
       t3-pair         = "t3 pair --tailscale";
       t3-status       = "systemctl --user status t3code.service --no-pager";
@@ -546,7 +546,7 @@
         Type = "simple";
         WorkingDirectory = "%h";
         Environment = [
-          "PATH=%h/.gemini/antigravity-cli/bin:/run/wrappers/bin:/etc/profiles/per-user/smalldog/bin:/run/current-system/sw/bin"
+          "PATH=%h/.gemini/antigravity-cli/bin:/run/wrappers/bin:/etc/profiles/per-user/${config.my.user.name}/bin:/run/current-system/sw/bin"
         ];
         ExecStart = "${pkgs.nodejs}/bin/npx --yes @rebornix/stdio-to-ws@0.2.0 --persist --grace-period 604800 --port 8765 \"${inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli}/bin/agy acp\"";
         Restart = "on-failure";

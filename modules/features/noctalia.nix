@@ -30,9 +30,9 @@
     };
   };
 
-  flake.modules.homeManager.noctalia = { config, pkgs, ... }:
+  flake.modules.homeManager.noctalia = { config, lib, pkgs, ... }:
     let
-      dotfilesDir = "${config.home.homeDirectory}/nixos-dotfiles";
+      dotfilesDir = config.my.user.dotfilesDir;
       templatesDir = "${dotfilesDir}/config/noctalia/templates";
 
       # Blended semantic ANSI hues for terminal & shell programs. Single source
@@ -120,7 +120,7 @@
         };
         Obsidian = {
           input_path = "${templatesDir}/obsidian-minimal-matugen-colors.css";
-          output_path = "${config.home.homeDirectory}/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css";
+          output_path = "${builtins.head config.my.theming.obsidianVaultPaths}/.obsidian/snippets/matugen-colors.css";
         };
         anki_qt = {
           input_path = "${templatesDir}/anki-qt.qss";
@@ -295,9 +295,10 @@
 
         brightness = {
           minimum_brightness = 0.0;
-          monitor."eDP-1" = {
+        } // lib.optionalAttrs (config.my.display.backlightDevice != null) {
+          monitor.${config.my.display.primary} = {
             backend = "backlight";
-            backlight_device = "intel_backlight";
+            backlight_device = config.my.display.backlightDevice;
           };
         };
       };
@@ -326,20 +327,14 @@
           };
         };
 
-        output."eDP-1" = {
-          mode = "2560x1600@165";
+        output.${config.my.display.primary} = {
+          mode = config.my.display.mode;
           position = [ 0 0 ];
-          scale = 1.5;
-          bit_depth = 10;
-          vrr = "fullscreen";
-          hdr = "on";
-          workspaces = [
-            "WEB"
-            "WORK1"
-            "WORK2"
-            "GAME"
-            "VIDEO"
-          ];
+          scale = config.my.display.scale;
+          bit_depth = config.my.display.bitDepth;
+          vrr = config.my.display.vrr;
+          hdr = config.my.display.hdr;
+          workspaces = config.my.display.workspaces;
         };
 
         appearance = {

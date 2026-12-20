@@ -1,6 +1,6 @@
 { inputs, ... }:
 {
-  flake.modules.nixos.browsers = { pkgs, ... }:
+  flake.modules.nixos.browsers = { config, pkgs, ... }:
 
   let
     # Focus Firefox across oxwm tags when a Firefox notification is clicked
@@ -48,21 +48,21 @@
     # Exposing /var/cache/matugen-chrome directly as /etc/opt/chrome/policies/managed
     # lets Chrome's inotify watcher live-reload BrowserThemeColor on every themeswitch.
     systemd.tmpfiles.rules = [
-      "d /var/cache/matugen-chrome 0755 smalldog users -"
+      "d /var/cache/matugen-chrome 0755 ${config.my.user.name} users -"
     ];
 
     environment.etc."opt/chrome/policies/managed".source = "/var/cache/matugen-chrome";
 
     system.activationScripts.chrome-matugen-init.text = ''
       mkdir -p /var/cache/matugen-chrome
-      if [ -f /home/smalldog/.cache/matugen/chrome-policy.json ]; then
-        cp -f /home/smalldog/.cache/matugen/chrome-policy.json /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
+      if [ -f /home/${config.my.user.name}/.cache/matugen/chrome-policy.json ]; then
+        cp -f /home/${config.my.user.name}/.cache/matugen/chrome-policy.json /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
       elif [ ! -f /var/cache/matugen-chrome/matugen.json ]; then
         printf '{}\n' > /var/cache/matugen-chrome/matugen.json
       fi
       chmod 755 /var/cache/matugen-chrome
       chmod 644 /var/cache/matugen-chrome/matugen.json 2>/dev/null || true
-      chown -R smalldog:users /var/cache/matugen-chrome 2>/dev/null || true
+      chown -R ${config.my.user.name}:users /var/cache/matugen-chrome 2>/dev/null || true
     '';
 
     # Firefox 137 removed media.ffmpeg.vaapi.enabled; these are the current

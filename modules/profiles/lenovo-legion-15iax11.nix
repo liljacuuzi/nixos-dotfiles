@@ -230,6 +230,21 @@
         run_openrgb -d 0 -m Static -c "$led_hex" -b "$bright_pct" || true
       '';
     };
+
+    # Patch LenovoLegionLinux GUI so all hardware writes (fan curves, power
+    # limits, battery conservation, etc.) invoke passwordless `sudo -n legion_cli`
+    # instead of `pkexec` (polkit), and default to `--use_legion_cli_to_write`
+    # whenever launched as a non-root user (both desktop entry and terminal).
+    lenovoLegionPatched = pkgs.lenovo-legion.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace ./legion_linux/legion.py \
+          --replace-fail 'cmd_list = ["pkexec", "legion_cli", "set-feature", name]' \
+                         'cmd_list = ["/run/wrappers/bin/sudo", "-n", "/run/current-system/sw/bin/legion_cli", "set-feature", name]'
+        substituteInPlace ./legion_linux/legion_gui.py \
+          --replace-fail 'use_legion_cli_to_write = "--use_legion_cli_to_write" in sys.argv' \
+                         'use_legion_cli_to_write = ("--use_legion_cli_to_write" in sys.argv) or (os.geteuid() != 0)'
+      '';
+    });
   in
     {
       # Override eDP-1 EDID with CTA-861 HDR Static Metadata + BT2020RGB block
@@ -253,14 +268,14 @@
 
         # Battery conservation mode via legion_cli on Mains wall connect/disconnect
         ACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="0", \
-          RUN+="${pkgs.lenovo-legion}/bin/legion_cli quiet"
+          RUN+="${lenovoLegionPatched}/bin/legion_cli quiet"
         ACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains", ATTR{online}=="1", \
-          RUN+="${pkgs.lenovo-legion}/bin/legion_cli balanced"
+          RUN+="${lenovoLegionPatched}/bin/legion_cli balanced"
       '';
 
-      environment.systemPackages = with pkgs; [
+      environment.systemPackages = [
         # legion tools
-        lenovo-legion
+        lenovoLegionPatched
         openrgbPatched
         oxwm-rgb-sync
       ];

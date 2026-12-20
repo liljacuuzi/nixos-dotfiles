@@ -63,6 +63,20 @@
 
   /* M3 shape scale */
   --m3-radius-pill: 999px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --m3-bg: var(--lwt-accent-color, #f8f9ff);
+    --m3-surface: var(--toolbar-background-color, #f4f5fc);
+    --m3-surface-container: var(--toolbar-field-background-color, #e9ecf5);
+    --m3-on-surface: var(--toolbar-text-color, var(--lwt-text-color, #1a1b20));
+    --m3-primary: var(--lwt-tab-line-color, var(--toolbar-field-border-color-focus, #3c5ba9));
+    --m3-on-primary: var(--lwt-toolbar-field-highlight-text, #ffffff);
+  }
+}
+
+:root {
   --m3-radius-xl: 20px;
   --m3-radius-lg: 16px;
   --m3-radius-md: 12px;

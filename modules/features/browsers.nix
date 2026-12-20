@@ -243,11 +243,33 @@
     # Declarative Matugen Chrome MV3 extension (load unpacked from ~/.local/share/matugen-chrome)
     xdg.dataFile."matugen-chrome".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/chrome/matugen-extension";
 
-    # symlink ~/.config to ~/nixos-dotfiles/config/, plus dynamic Yazi, Bat & Firefox M3 themes
+    # Profile-agnostic Firefox chrome/ CSS symlinks (discovers every profile in
+    # profiles.ini under both ~/.config/mozilla/firefox and ~/.mozilla/firefox so
+    # a fresh machine gets userChrome.css/userContent.css without hardcoding a profile ID).
+    home.activation.firefoxChromeSymlinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      dotfiles_ff="${config.home.homeDirectory}/nixos-dotfiles/config/firefox"
+      matugen_css="${config.home.homeDirectory}/.config/matugen/generated/firefox_websites.css"
+      for base in "${config.home.homeDirectory}/.config/mozilla/firefox" "${config.home.homeDirectory}/.mozilla/firefox"; do
+        if [ -f "$base/profiles.ini" ]; then
+          while IFS='=' read -r k v; do
+            if [ "$k" = "Path" ] && [ -n "$v" ]; then
+              case "$v" in
+                /*) pdir="$v" ;;
+                *)  pdir="$base/$v" ;;
+              esac
+              if [ -d "$pdir" ]; then
+                mkdir -p "$pdir/chrome"
+                ln -sfn "$dotfiles_ff/userChrome.css" "$pdir/chrome/userChrome.css"
+                ln -sfn "$dotfiles_ff/userContent.css" "$pdir/chrome/userContent.css"
+                ln -sfn "$matugen_css" "$pdir/chrome/matugen-colors.css"
+              fi
+            fi
+          done < "$base/profiles.ini"
+        fi
+      done
+    '';
+
     xdg.configFile = {
-      "mozilla/firefox/wkv3fy19.default/chrome/userChrome.css".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/firefox/userChrome.css";
-      "mozilla/firefox/wkv3fy19.default/chrome/userContent.css".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/firefox/userContent.css";
-      "mozilla/firefox/wkv3fy19.default/chrome/matugen-colors.css".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.config/matugen/generated/firefox_websites.css";
       "google-chrome/NativeMessagingHosts/matugen_chrome.json".text = builtins.toJSON {
         name = "matugen_chrome";
         description = "Matugen Chrome native messaging host for live Material You website theming";
@@ -266,7 +288,7 @@
         extraPrefs = ''
           try {
             const { AboutNewTab } = ChromeUtils.importESModule("resource:///modules/AboutNewTab.sys.mjs");
-            AboutNewTab.newTabURL = "file:///home/smalldog/.cache/matugen/firefox-homepage.html";
+            AboutNewTab.newTabURL = "file://${config.home.homeDirectory}/.cache/matugen/firefox-homepage.html";
           } catch (e) {}
         '';
       };
@@ -274,7 +296,7 @@
 
       policies = {
         Homepage = {
-          URL = "file:///home/smalldog/.cache/matugen/firefox-homepage.html";
+          URL = "file://${config.home.homeDirectory}/.cache/matugen/firefox-homepage.html";
           StartPage = "homepage";
           Locked = false;
         };
@@ -315,6 +337,9 @@
             installation_mode = "force_installed";
           };
           "pywalfox@frewacom.org" = {
+            installation_mode = "blocked";
+          };
+          "ATBC@EasonWong" = {
             installation_mode = "blocked";
           };
         };

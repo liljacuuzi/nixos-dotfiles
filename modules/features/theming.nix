@@ -82,6 +82,7 @@
 
     # Global cursor theme (consistent across Wayland/Umbriel, X11/OXWM, GTK, Qt, Electron)
     home.pointerCursor = {
+      enable = true;
       package = pkgs.bibata-cursors;
       name = "Bibata-Modern-Classic";
       size = 24;

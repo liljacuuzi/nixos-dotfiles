@@ -1,6 +1,6 @@
 @-moz-document domain("music.youtube.com") {
     :root, ytmusic-app {
-        color-scheme: dark !important;
+        color-scheme: var(--matugen-color-scheme, dark) !important;
 
         --ytmusic-background: var(--background) !important;
         --ytmusic-nav-bar-background: var(--surface_container_low) !important;

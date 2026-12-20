@@ -19,6 +19,19 @@
     --newtab-border-color: var(--outline_variant, #44474e) !important;
   }
 
+  @media (prefers-color-scheme: light) {
+    :root {
+      --newtab-background-color: var(--background, #f8f9ff) !important;
+      --newtab-background-color-secondary: var(--surface_container, #e9ecf5) !important;
+      --newtab-text-primary-color: var(--on_surface, #1a1b20) !important;
+      --newtab-text-secondary-color: var(--on_surface_variant, #44474f) !important;
+      --newtab-primary-action-background: var(--primary, #3c5ba9) !important;
+      --newtab-primary-element-text-color: var(--on_primary, #ffffff) !important;
+      --newtab-element-hover-color: var(--surface_container_high, #dfe3ee) !important;
+      --newtab-border-color: var(--outline_variant, #c4c6d0) !important;
+    }
+  }
+
   body {
     background-color: var(--newtab-background-color) !important;
     color: var(--newtab-text-primary-color) !important;

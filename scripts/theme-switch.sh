@@ -164,7 +164,7 @@ fi
 
 mkdir -p "$CACHE_DIR"
 
-THEME_ARGS=("$WALLPAPER" --scheme "$SCHEME" "--$MODE" --terminal-colors standard)
+THEME_ARGS=("$WALLPAPER" --scheme "$SCHEME" "--$MODE" --default-mode "$MODE" --terminal-colors standard)
 if [ "$MODE" = "dark" ]; then
     THEME_ARGS+=(--pure-black)
 fi

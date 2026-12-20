@@ -1,6 +1,6 @@
 @-moz-document domain("youtube.com") {
-    :root, [dark], html[dark], ytd-app {
-        color-scheme: dark !important;
+    :root, [dark], html[dark], html, ytd-app {
+        color-scheme: var(--matugen-color-scheme, dark) !important;
 
         --yt-spec-base-background: var(--background) !important;
         --yt-spec-raised-background: var(--surface_container) !important;

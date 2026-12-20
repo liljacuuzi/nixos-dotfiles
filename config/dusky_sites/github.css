@@ -1,8 +1,10 @@
 @-moz-document domain("github.com") {
     :root,
     [data-color-mode="dark"],
-    [data-dark-theme] {
-        color-scheme: dark !important;
+    [data-color-mode="light"],
+    [data-dark-theme],
+    [data-light-theme] {
+        color-scheme: var(--matugen-color-scheme, dark) !important;
 
         /* Modern GitHub Primer surface & text tokens */
         --bgColor-default: var(--background) !important;

@@ -6,8 +6,36 @@
       # Overlays (CachyOS pinned kernel + XLibre stripDamagePatch workaround)
       config.flake.modules.nixos.overlays
 
-      # Include the results of the hardware scan.
+      # Include the results of the hardware scan. (_-prefixed, so import-tree
+      # skips it and we import it explicitly here.)
       ./_hardware-configuration.nix
+
+      # Thin my.* options schema (NixOS side; HM mirrors via osConfig)
+      config.flake.modules.nixos.options
+
+      # Hardware profiles
+      config.flake.modules.nixos.profile-cpu-intel
+      config.flake.modules.nixos.profile-gpu-nvidia-prime
+      config.flake.modules.nixos.profile-oled
+
+      # Host-specific my.* values — set exactly once at the NixOS level; the
+      # home-manager options mirror picks them up via osConfig.
+      {
+        my = {
+          host.name = "nixos-laptop";
+          user.name = "smalldog";
+          display = {
+            primary = "eDP-1";
+            mode = "2560x1600@165";
+            scale = 1.5;
+            dpi = 144;
+            hdr = "on";
+            vrr = "fullscreen";
+            bitDepth = 10;
+            backlightDevice = "intel_backlight";
+          };
+        };
+      }
 
       # Dendritic feature modules
       config.flake.modules.nixos.core
@@ -32,9 +60,11 @@
           useUserPackages = true;
           backupFileExtension = "backup";
           users.smalldog.imports = [
+            config.flake.modules.homeManager.options
+            config.flake.modules.homeManager.profile-gpu-nvidia-prime
+            config.flake.modules.homeManager.profile-oled
             config.flake.modules.homeManager.suckless
             config.flake.modules.homeManager.core
-            config.flake.modules.homeManager.graphics
             config.flake.modules.homeManager.hardware
             config.flake.modules.homeManager.power
             config.flake.modules.homeManager.browsers

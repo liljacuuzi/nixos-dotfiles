@@ -20,31 +20,13 @@
       recommendedServices.enable = true;
     };
 
-    # Stable colon-free symlink for the Intel iGPU so wlroots WLR_DRM_DEVICES
-    # (which splits on ':') never breaks on PCI bus-ID colons.
-    services.udev.extraRules = ''
-      SUBSYSTEM=="drm", KERNEL=="card[0-9]*", SUBSYSTEMS=="pci", KERNELS=="0000:00:02.0", SYMLINK+="dri/intel-igpu"
-    '';
-
-    # Seed /dev/dri/intel-igpu immediately on switch without triggering a live DRM uevent
-    system.activationScripts.umbriel-intel-drm.text = ''
-      if [ ! -e /dev/dri/intel-igpu ] && [ -e /dev/dri/by-path/pci-0000:00:02.0-card ]; then
-        target="$(basename "$(readlink -f /dev/dri/by-path/pci-0000:00:02.0-card)")"
-        ln -sfn "$target" /dev/dri/intel-igpu
-      fi
-    '';
-
-    # Pin Umbriel to the Intel iGPU in PRIME offload mode so the RTX 5060 stays
-    # off for desktop compositing on battery (automatically omitted in docked sync mode).
-    # Also enable native Wayland Firefox inside Umbriel (browsers.nix keeps
+    # Enable native Wayland Firefox inside Umbriel (browsers.nix keeps
     # MOZ_ENABLE_WAYLAND=0 globally for OXWM/X11).
     systemd.user.services.umbriel.environment = {
       MOZ_ENABLE_WAYLAND = "1";
       NIXOS_OZONE_WL = "1";
       XCURSOR_THEME = "Bibata-Modern-Classic";
       XCURSOR_SIZE = "24";
-    } // lib.optionalAttrs config.hardware.nvidia.prime.offload.enable {
-      WLR_DRM_DEVICES = "/dev/dri/intel-igpu";
     };
   };
 
@@ -240,18 +222,7 @@
           };
         };
 
-        idle.behavior = {
-          lock = {
-            action = "lock";
-            enabled = true;
-            timeout = 240.0;
-          };
-          screen-off = {
-            action = "screen_off";
-            enabled = true;
-            timeout = 300.0;
-          };
-        };
+        # idle.behavior is owned by profile-oled.
 
         notification = {
           background_opacity = 0.75;
@@ -296,7 +267,7 @@
           source = "wallpaper";
           wallpaper_scheme = "m3-tonal-spot";
           mode = "dark";
-          pure_black_dark = true;
+          pure_black_dark = config.my.theming.pureBlackDark;
           terminal_colors = "standard";
           sync_color_scheme = true;
 

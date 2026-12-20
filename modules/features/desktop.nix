@@ -157,10 +157,6 @@ in
     };
   };
 
-  environment.sessionVariables = {
-    LIBVA_DRIVER_NAME = "iHD";         # Explicit Mesa VA-API driver
-  };
-
   fonts = {
     packages = with pkgs; [
       inter

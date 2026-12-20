@@ -608,15 +608,16 @@ in
         use_synced_settings = true;
         scale = 1.5;
       };
-      idle.timeout = 60;
+      # idle.timeout is owned by profile-oled.
     };
   };
 
   # Pin the greeter's wlroots compositor to the Intel iGPU in PRIME offload mode
-  # (omitted automatically in specialisation.docked where offload.enable = false).
+  # (omitted automatically in specialisation.docked where offload.enable = false,
+  # and on AMD hosts without an NVIDIA dGPU).
   services.greetd.settings.default_session.command =
     "${lib.getExe' pkgs.coreutils "env"} "
-    + lib.optionalString config.hardware.nvidia.prime.offload.enable "WLR_DRM_DEVICES=/dev/dri/intel-igpu "
+    + lib.optionalString (config.hardware.nvidia.prime.offload.enable or false) "WLR_DRM_DEVICES=/dev/dri/intel-igpu "
     + "XCURSOR_THEME=Bibata-Modern-Classic XCURSOR_SIZE=24 "
     + "XDG_DATA_DIRS=${config.services.displayManager.sessionData.desktops}/share "
     + "${noctaliaGreeterWrapped}/bin/noctalia-greeter-session";

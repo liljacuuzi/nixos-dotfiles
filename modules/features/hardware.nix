@@ -210,7 +210,7 @@ in
 
   # Enable I2C & Lenovo Legion kernel modules
   hardware.i2c.enable = true;
-  boot.kernelModules = [ "i2c-dev" "i2c-i801" "coretemp" "legion-laptop" ];
+  boot.kernelModules = [ "i2c-dev" "legion-laptop" ];
   boot.extraModulePackages = [ config.boot.kernelPackages.lenovo-legion-module ];
 
   services.udev.extraRules = ''
@@ -219,23 +219,12 @@ in
     SUBSYSTEM=="hidraw", ATTRS{idVendor}=="048d", MODE="0666"
   '';
 
-  # Grant CAP_PERFMON to btop so Intel iGPU PMU (i915 + power RAPL) works without sudo
-  security.wrappers.btop = {
-    owner = "root";
-    group = "wheel";
-    permissions = "u+rx,g+x";
-    capabilities = "cap_perfmon+ep";
-    source = "${pkgs.btop-cuda}/bin/btop";
-  };
-
   environment.systemPackages = with pkgs; [
     # legion tools
     lenovo-legion
     openrgbPatched
     oxwm-rgb-sync
     lm_sensors
-    # resource monitor with NVIDIA NVML RUNPATH (wrapped with cap_perfmon above)
-    btop-cuda
   ];
 
   # Passwordless sudo for on-demand hardware control (CUPS / Bluetooth / Legion)

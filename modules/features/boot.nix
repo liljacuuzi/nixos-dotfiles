@@ -83,14 +83,6 @@
         "pcie_aspm.policy=powersupersave"
         # Enable deep sleep for NVMe drives
         "nvme_core.default_ps_max_latency_us=5000"
-        # Intel i915 power saving features
-        "i915.enable_fbc=1"
-        "i915.enable_psr=1"
-        # Hardware eDP DPCD AUX OLED backlight control (intel_backlight sysfs device)
-        "i915.enable_dpcd_backlight=1"
-        "acpi_backlight=native"
-
-        "intel_pstate=active"
 
         # silent boot
         "quiet"
@@ -105,10 +97,6 @@
       boot.extraModprobeConfig = ''
         options snd_hda_intel power_save=1 power_save_controller=Y
         options snd_ac97_codec power_save=1
-        # Force runtime D3 (D3cold) on the dGPU; threshold 0 lets it suspend
-        # even with a non-zero VRAM allocation.
-        options nvidia NVreg_DynamicPowerManagement=0x02
-        options nvidia NVreg_DynamicPowerManagementVideoMemoryThreshold=0
       '';
     };
 }

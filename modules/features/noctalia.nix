@@ -59,10 +59,117 @@
       systemd.enable = false;
       checkConfig = true;
       settings = {
+        # Portable Noctalia UI defaults (~/.config/noctalia/config.toml).
+        # Live GUI edits persist in ~/.local/state/noctalia/settings.toml, which
+        # Noctalia deep-merges on top of this file without requiring `nrs`.
+        bar = {
+          order = [ "default" ];
+          default = {
+            auto_hide_reserve_space = true;
+            background_opacity = 0.60;
+            capsule = true;
+            capsule_opacity = 0.75;
+            margin_edge = 7;
+            margin_ends = 3;
+            panel_overlap = -2;
+            scale = 1.25;
+            shadow = false;
+            start = [ "group:g2" "active_window" ];
+            center = [ "group:g3" ];
+            end = [ "network" "battery" "volume" "group:g1" "clock" "group:g4" ];
+            capsule_group = [
+              {
+                id = "g2";
+                enabled = true;
+                accordion = true;
+                accordion_direction = "end";
+                border_width = 1.0;
+                fill = "surface_container";
+                members = [ "media" "widget" ];
+                opacity = 0.75;
+                padding = 6.0;
+              }
+              {
+                id = "g3";
+                enabled = true;
+                accordion = false;
+                accordion_direction = "end";
+                border_width = 1.0;
+                fill = "surface_container";
+                members = [ "workspaces" ];
+                opacity = 0.75;
+                padding = 6.0;
+              }
+              {
+                id = "g1";
+                enabled = true;
+                accordion = true;
+                accordion_direction = "end";
+                border_width = 1.0;
+                fill = "surface_container";
+                members = [ "sysmon" "wallhaven" "widget_2" "theme-switcher" ];
+                opacity = 0.75;
+                padding = 6.0;
+              }
+              {
+                id = "g4";
+                enabled = true;
+                accordion = true;
+                accordion_direction = "end";
+                border_width = 1.0;
+                fill = "surface_container";
+                members = [ "indicator" "gamermode" "shaders-bar" ];
+                opacity = 0.75;
+                padding = 6.0;
+              }
+            ];
+          };
+        };
+
+        idle.behavior = {
+          lock = {
+            action = "lock";
+            enabled = true;
+            timeout = 240.0;
+          };
+          screen-off = {
+            action = "screen_off";
+            enabled = true;
+            timeout = 300.0;
+          };
+        };
+
+        notification = {
+          background_opacity = 0.75;
+          colorize_icons = true;
+        };
+
+        osd.background_opacity = 0.85;
+
+        plugins.enabled = [
+          "aabidk20/yt-music"
+          "detluck/performance-plus"
+          "noctalia/wallhaven"
+          "dmopp/nixos-updates"
+          "notfinaldev/web-search"
+          "jinliu/imagemagick-clock"
+          "ayagmar/headroom"
+          "nomadcxx/gamer-mode"
+          "barrulus/umbriel-shaders"
+          "theblackdon/theme-switcher"
+          "ashmitw/wallpaper-station"
+        ];
+
         shell = {
           font_family = "Inter";
           umbriel_overview_type_to_launch_enabled = true;
           greeter_sync.auto_sync = true;
+          settings_window_translucent = true;
+          panel = {
+            transparency_mode = "glass";
+            list_item_background = true;
+            open_near_click_control_center = true;
+          };
         };
 
         # Wallpaper-driven theming: Noctalia's native palette engine replaces matugen
@@ -344,70 +451,85 @@
         ];
 
         keybinds = {
-          # Applications, Noctalia panels, and session
+          # Applications, Noctalia panels, and session (matched to OXWM keybinds)
           "Mod+Return" = { action = "spawn foot"; repeat = false; };
           "Mod+E" = { action = "spawn luciole"; repeat = false; };
           "Mod+D" = "spawn noctalia msg panel-toggle launcher";
           "Mod+C" = "spawn noctalia msg panel-toggle control-center";
+          "Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard"; repeat = false; };
+          "Mod+W" = { action = "spawn noctalia msg panel-toggle wallpaper"; repeat = false; };
+          "Mod+M" = { action = "spawn noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
+          "Mod+Alt+M" = { action = "spawn noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
+          "Mod+S" = { action = "spawn noctalia msg screenshot-region"; repeat = false; };
+          "Mod+Shift+S" = { action = "spawn noctalia msg screenshot-fullscreen"; repeat = false; };
+          "Mod+Shift+P" = { action = "spawn noctalia msg screenshot-annotate"; repeat = false; };
           "Mod+Shift+L" = { action = "spawn noctalia msg session lock"; repeat = false; };
-          "Mod+S" = { action = "spawn noctalia msg screenshot-annotate"; repeat = false; };
+          "Mod+Shift+Slash" = { action = "cheatsheet-toggle"; repeat = false; };
           "Alt+Tab" = "spawn noctalia msg window-switcher hold";
           "Alt+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse";
           "Mod+Q" = { action = "window-close"; repeat = false; };
-          "Mod+Escape" = "session-quit";
+          "Mod+Shift+Q" = "session-quit";
+          "Mod+Shift+R" = { action = "config-reload"; repeat = false; };
           "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle"; allow_when_inhibited = true; repeat = false; };
-          "Mod+Y" = { action = "spawn noctalia msg panel-toggle aabidk20/yt-music:panel"; repeat = false; };
-          "Mod+V" = { action = "spawn noctalia msg panel-toggle clipboard"; repeat = false; };
-          "Mod+W" = { action = "spawn noctalia msg panel-toggle wallpaper"; repeat = false; };
 
-          # Media, volume, and brightness keys routed through Noctalia OSDs
+          # Media, volume, and brightness keys (OXWM Mod+Alt media parity + Noctalia OSDs)
           "XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up"; allow_when_locked = true; };
           "XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down"; allow_when_locked = true; };
           "XF86AudioMute" = { action = "spawn noctalia msg volume-mute"; allow_when_locked = true; repeat = false; };
           "XF86AudioPlay" = { action = "spawn noctalia msg media toggle"; allow_when_locked = true; repeat = false; };
           "XF86AudioNext" = { action = "spawn noctalia msg media next"; allow_when_locked = true; };
           "XF86AudioPrev" = { action = "spawn noctalia msg media previous"; allow_when_locked = true; };
-          "XF86MonBrightnessUp" = { action = "spawn sh -c 'noctalia msg brightness-up && (/run/current-system/sw/bin/oxwm-rgb-sync brightness >/dev/null 2>&1 &)'"; allow_when_locked = true; };
-          "XF86MonBrightnessDown" = { action = "spawn sh -c 'noctalia msg brightness-down && (/run/current-system/sw/bin/oxwm-rgb-sync brightness >/dev/null 2>&1 &)'"; allow_when_locked = true; };
+          "Mod+Alt+Space" = { action = "spawn noctalia msg media toggle"; repeat = false; };
+          "Mod+Alt+Right" = "spawn noctalia msg media next";
+          "Mod+Alt+Left" = "spawn noctalia msg media previous";
+          "Mod+Alt+L" = { action = "spawn media-notify loop"; repeat = false; };
+          "Mod+Alt+S" = { action = "spawn media-notify shuffle"; repeat = false; };
+          "XF86MonBrightnessUp" = { action = "spawn sh -c 'noctalia msg brightness-up && (command -v oxwm-rgb-sync >/dev/null 2>&1 && oxwm-rgb-sync brightness >/dev/null 2>&1 &)'"; allow_when_locked = true; };
+          "XF86MonBrightnessDown" = { action = "spawn sh -c 'noctalia msg brightness-down && (command -v oxwm-rgb-sync >/dev/null 2>&1 && oxwm-rgb-sync brightness >/dev/null 2>&1 &)'"; allow_when_locked = true; };
 
-          # Focus and movement
+          # Focus, movement, and master-area controls (matched to OXWM)
           "Mod+Left" = "window-focus-left";
           "Mod+Down" = "window-focus-down";
           "Mod+Up" = "window-focus-up";
           "Mod+Right" = "window-focus-right";
-          "Mod+J" = "window-focus-left";
-          "Mod+O" = "window-focus-down";
-          "Mod+Shift+P" = "window-focus-up";
-          "Mod+K" = "window-focus-right";
+          "Mod+J" = "window-focus-next";
+          "Mod+K" = "window-focus-previous";
           "Mod+F1" = "window-focus-next";
           "Mod+Shift+Left" = "column-move-left";
           "Mod+Shift+Down" = "window-move-down";
           "Mod+Shift+Up" = "window-move-up";
           "Mod+Shift+Right" = "column-move-right";
+          "Mod+Shift+J" = "column-move-right";
+          "Mod+Shift+K" = "column-move-left";
+          "Mod+H" = "window-modify-primary-extent -0.05";
+          "Mod+L" = "window-modify-primary-extent +0.05";
+          "Mod+I" = { action = "layout-master-count-increase"; repeat = false; };
+          "Mod+P" = { action = "layout-master-count-decrease"; repeat = false; };
 
-          # Window state, layout switching (scrolling vs oxwm-style master), and overview
+          # Multi-monitor (matched to OXWM)
+          "Mod+Comma" = "output-focus-previous";
+          "Mod+Period" = "output-focus-next";
+          "Mod+Shift+Comma" = "workspace-move-to-output-previous";
+          "Mod+Shift+Period" = "workspace-move-to-output-next";
+
+          # Window state, layout switching, and Umbriel extras
+          "Mod+N" = { action = "workspace-set-layout toggle scrolling master"; repeat = false; };
           "Mod+Shift+M" = { action = "workspace-set-layout master"; repeat = false; };
-          "Mod+Shift+S" = { action = "workspace-set-layout scrolling"; repeat = false; };
-          "Mod+T" = { action = "window-toggle-floating"; repeat = false; };
-          "Mod+Shift+T" = { action = "window-focus-switch-floating"; repeat = false; };
-          "Mod+P" = { action = "window-toggle-pinned"; repeat = false; };
-          "Mod+M" = { action = "window-toggle-maximize-to-edges"; repeat = false; };
+          "Mod+Shift+B" = { action = "workspace-set-layout scrolling"; repeat = false; };
+          "Mod+Shift+Space" = { action = "window-toggle-floating"; repeat = false; };
           "Mod+Shift+F" = { action = "window-toggle-fullscreen"; repeat = false; };
+          "Mod+T" = { action = "window-toggle-maximize-to-edges"; repeat = false; };
+          "Mod+Shift+T" = { action = "window-toggle-pinned"; repeat = false; };
           "Mod+Ctrl+F" = { action = "window-toggle-maximize"; repeat = false; };
           "Mod+Alt+F" = { action = "window-toggle-windowed-fullscreen"; repeat = false; };
           "Mod+R" = "window-cycle-primary-extent";
-          "Mod+Shift+R" = "window-cycle-primary-extent-back";
-          "Mod+Shift+J" = "window-modify-primary-extent -0.01";
-          "Mod+Shift+K" = "window-modify-primary-extent +0.01";
           "Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.02";
           "Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.02";
-          "Mod+Comma" = "window-consume-left";
-          "Mod+Period" = "window-consume-right";
-          "Mod+Ctrl+Comma" = "window-consume-from-left";
-          "Mod+Ctrl+Period" = "window-consume-from-right";
+          "Mod+Ctrl+Comma" = "window-consume-left";
+          "Mod+Ctrl+Period" = "window-consume-right";
           "Mod+Shift+W" = { action = "column-toggle-tabbed"; repeat = false; };
-          "Mod+Alt+Right" = "column-focus-tab-next";
-          "Mod+Alt+Left" = "column-focus-tab-previous";
+          "Mod+Ctrl+Left" = "column-focus-tab-previous";
+          "Mod+Ctrl+Right" = "column-focus-tab-next";
           "Mod+WheelUp" = "window-focus-left";
           "Mod+WheelDown" = "window-focus-right";
           "Mod+Ctrl+WheelUp" = "zoom-in";
@@ -434,10 +556,9 @@
           "Mod+Shift+8" = "window-move-to-workspace 8";
           "Mod+Shift+9" = "window-move-to-workspace 9";
 
-          # Scratchpad
-          "Mod+Shift+Space" = { action = "window-move-to-scratchpad"; repeat = false; };
+          # Scratchpad (moved off Mod+Shift+Space to preserve OXWM floating toggle)
+          "Mod+Ctrl+Space" = { action = "window-move-to-scratchpad"; repeat = false; };
           "Mod+Space" = "scratchpad-toggle";
-          "Mod+Ctrl+Space" = { action = "window-restore-from-scratchpad"; repeat = false; };
           "Mod+Tab" = "scratchpad-focus-next";
         };
       };

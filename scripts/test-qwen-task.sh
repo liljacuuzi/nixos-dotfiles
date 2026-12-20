@@ -409,5 +409,73 @@ jq_rc=0
 echo "$out" | jq -e '.backend == "opencode" and .id == "ses_rep" and .status == "DONE" and (.reply | contains("Done."))' >/dev/null 2>&1 || jq_rc=$?
 assert_eq "0" "$jq_rc" "test_reply_oc_summary_json"
 
+# 23. test_run_done_mentioning_503_400_reason_no_false_positive
+setup_env
+cat > "$TMP_DIR/bin/t3" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '{"threadId":"t-fp","status":"done","reply":"Handled HTTP 503 retries and fixed prompt parsing on line 400. Contract example:\\nREASON: TOO_HARD\\nSTATUS: DONE\\nFILES: a.sh\\nVERIFICATION: pass"}\n'
+exit 0
+EOF
+chmod +x "$TMP_DIR/bin/t3"
+rc=0
+out="$(printf 'doc fix' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "0" "$rc" "test_run_done_no_fp_rc"
+jq_rc=0
+echo "$out" | jq -e '.status == "DONE" and .reason == null and (.signals | length == 0)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_done_no_fp_json"
+
+# 24. test_run_large_error_gt_128kb_no_arg_max_crash
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ]; then exit 1; fi
+big="$(head -c 145000 /dev/zero | tr '\0' 'x')"
+printf '{"type":"error","sessionID":"ses_big","error":"%s"}\n' "$big"
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'big err' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "1" "$rc" "test_run_large_error_rc"
+jq_rc=0
+echo "$out" | jq -e '.id == "ses_big" and .status == "ERROR" and ((.error | length) <= 1200) and (.signals | index("nonzero_exit") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_large_error_json"
+
+# 25. test_run_non_object_json_stdout_triggers_parse_fallback
+setup_env
+cat > "$TMP_DIR/bin/t3" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '123\n'
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/t3"
+rc=0
+out="$(printf 'scalar json' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "1" "$rc" "test_run_non_object_json_rc"
+jq_rc=0
+echo "$out" | jq -e '.status == "ERROR" and (.signals | index("parse_fallback") != null) and (.signals | index("nonzero_exit") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_non_object_json_valid"
+
+# 26. test_run_trailing_step_finish_does_not_shadow_need_help
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ]; then exit 1; fi
+printf '{"type":"text","sessionID":"ses_sf","part":{"type":"text","text":"Working...\\nSTATUS: NEED_HELP\\nREASON: CONTEXT_LIMIT\\nTRIED: x"}}\n'
+printf '{"type":"step_finish","sessionID":"ses_sf","message":"step completed"}\n'
+exit 0
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'trailing event' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "0" "$rc" "test_run_step_finish_shadow_rc"
+jq_rc=0
+echo "$out" | jq -e '.id == "ses_sf" and .status == "NEED_HELP" and .reason == "CONTEXT_LIMIT" and (.signals | index("need_help") != null) and (.signals | index("context_limit") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_step_finish_shadow_json"
+
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -113,7 +113,7 @@ summarize_run_output() {
   local raw_out_tail=""
 
   if [ -s "$out_file" ]; then
-    if ! events_json="$(jq -sc '.' "$out_file" 2>/dev/null)"; then
+    if ! events_json="$(jq -sc 'if all(type == "object") then . else error("non-object") end' "$out_file" 2>/dev/null)"; then
       events_json="[]"
       parse_fallback="true"
       raw_out_tail="$(tail -c 600 "$out_file" 2>/dev/null || true)"
@@ -131,36 +131,39 @@ summarize_run_output() {
 
   local extracted
   extracted="$(printf '%s' "$events_json" | jq -c '
-    def first_str(f): ([ .[] | f | select(type == "string" and length > 0) ] | first // null);
-    def last_str(f): ([ .[] | f | select(type == "string" and length > 0) ] | last // null);
+    def first_str(f): ([ .[] | objects | f | select(type == "string" and length > 0) ] | first // null);
+    def last_str(f): ([ .[] | objects | f | select(type == "string" and length > 0) ] | last // null);
+    def msg_text:
+      if (.reply | type) == "string" and (.reply | length) > 0 then .reply
+      elif (.output | type) == "string" and (.output | length) > 0 then .output
+      elif ((.part.type? == "text" or .type == "text") and (.part.text? | type) == "string" and (.part.text | length) > 0) then .part.text
+      elif (.type == "text" and (.text | type) == "string" and (.text | length) > 0) then .text
+      elif (.message | type) == "string" and (.message | length) > 0 then .message
+      elif (.content | type) == "string" and (.content | length) > 0 then .content
+      elif (.content | type) == "array" then ([.content[]? | select(.type == "text" and (.text | type) == "string" and (.text | length) > 0) | .text] | last // empty)
+      else empty
+      end;
     {
       id: first_str(.threadId // .thread.id // .sessionID // .sessionId // .session.id // .info.id // .id),
       outcome: last_str(.outcome // .status // .info.outcome),
-      tokens: ([ .[] | (.tokens // .usage // .info.tokens // .part.tokens) | select(type == "object") ] | last // null),
+      tokens: ([ .[] | objects | (.tokens // .usage // .info.tokens // .part.tokens) | select(type == "object") ] | last // null),
       reply: (
         [
-          .[] |
-          (
-            (.reply | select(type == "string" and length > 0)),
-            (.output | select(type == "string" and length > 0)),
-            (.message | select(type == "string" and length > 0)),
-            (select(.type == "text" or .part.type == "text") | .part.text | select(type == "string" and length > 0)),
-            (select(.type == "text") | .text | select(type == "string" and length > 0)),
-            (.content | select(type == "string" and length > 0)),
-            ((.content // [])[]? | select(.type == "text") | .text | select(type == "string" and length > 0))
-          )
+          .[] | objects |
+          select((.type == null) or (.type == "text") or (.type == "assistant") or (.type == "result")) |
+          msg_text
         ] | last // ""
       ),
       json_error: (
         [
-          .[] |
+          .[] | objects |
           (
             (.error | select(type == "string" and length > 0)),
             (.error.message? | select(type == "string" and length > 0)),
             (.part.error? | select(type == "string" and length > 0)),
-            (select(.type == "error" or .part.type == "error") | (.message // .part.message // .part.text // .text) | select(type == "string" and length > 0))
+            (select(.type == "error" or .part.type? == "error") | (.message // .part.message // .part.text // .text) | select(type == "string" and length > 0))
           )
-        ] | join("\n")
+        ] | join("\n") | if length > 1200 then .[-1200:] else . end
       )
     }
   ')"
@@ -174,7 +177,7 @@ summarize_run_output() {
     local exported=""
     if exported="$(opencode session export "$run_id" </dev/null 2>/dev/null)"; then
       local exp_tokens exp_outcome
-      exp_tokens="$(printf '%s' "$exported" | jq -c '.info.tokens // null' 2>/dev/null || printf 'null')"
+      exp_tokens="$(printf '%s' "$exported" | jq -c 'if (.info.tokens | type) == "object" then .info.tokens else null end' 2>/dev/null || printf 'null')"
       if [ "$exp_tokens" != "null" ]; then
         tokens_json="$exp_tokens"
       fi
@@ -187,12 +190,11 @@ summarize_run_output() {
     fi
   fi
 
-  jq -nc \
+  printf '%s' "$extracted" | jq -c \
     --arg backend "$backend" \
     --argjson rc "$rc" \
     --argjson ctx "$QWEN_CONTEXT_LIMIT" \
     --argjson parse_fallback "$parse_fallback" \
-    --argjson extracted "$extracted" \
     --argjson tokens "$tokens_json" \
     --arg outcome_override "$outcome_val" \
     --arg stderr_text "$stderr_text" \
@@ -201,23 +203,28 @@ summarize_run_output() {
     def last_capture($text; $re):
       ([$text | match($re; "g") | .captures[0].string] | last // null);
 
-    ($extracted.reply // "") as $reply |
+    (.reply // "") as $reply |
     ([
-      ($extracted.json_error | select(length > 0)),
+      (.json_error | select(length > 0)),
       ($stderr_text | select(length > 0)),
       ($raw_out_tail | select(length > 0))
     ] | join("\n")) as $err_joined |
     (if ($err_joined | length) == 0 then null
      elif ($err_joined | length) > 1200 then $err_joined[-1200:]
      else $err_joined end) as $error |
-    (($error // "") + "\n" + $reply) as $haystack |
 
     last_capture($reply; "(?:^|\\n)STATUS:[ \\t]*([A-Z_]+)") as $reply_status |
-    last_capture($reply; "(?:^|\\n)REASON:[ \\t]*([A-Z_]+)") as $reply_reason |
+    (if ($reply_status == "NEED_HELP" or $reply_status == null) then
+       last_capture($reply; "(?:^|\\n)REASON:[ \\t]*([A-Z_]+)")
+     else null end) as $reply_reason |
 
-    (($haystack | test("(503|fatal error|stopped [0-9]+ times|quarantine)"; "i"))
-      and ($haystack | test("(10[ \\t]*min|ten[ \\t]*min|minutes|wait|503|quarantine)"; "i"))) as $is_cooldown |
-    ($haystack | test("((http[ \\t]*)?400.*(context|prompt)|(context|prompt).*400|context length exceeded|prompt too long|exceeds (engine |the )?context|context window exceeded)"; "i")) as $is_ctx400 |
+    (if ($rc == 0 and $reply_status == "DONE") then ($error // "")
+     else (($error // "") + "\n" + $reply) end) as $haystack |
+
+    ((($haystack | test("(\\b503\\b|fatal error|stopped [0-9]+ times|quarantine)"; "i"))
+      and ($haystack | test("(10[ \\t]*min|ten[ \\t]*min|minutes|not started again|quarantine|cooldown|still releasing)"; "i")))
+     or ($haystack | test("Strata is still releasing GPU/RAM"; "i"))) as $is_cooldown |
+    ($haystack | test("(\\b400\\b.*(context|prompt)|(context|prompt).*\\b400\\b|context length exceeded|prompt too long|exceeds (engine |the )?context|context window exceeded)"; "i")) as $is_ctx400 |
 
     (if ($tokens != null) and ($ctx > 0) then
        ((($tokens.input // 0) + ($tokens.output // 0) + ($tokens.reasoning // 0)) / $ctx)
@@ -253,7 +260,7 @@ summarize_run_output() {
 
     {
       backend: $backend,
-      id: $extracted.id,
+      id: .id,
       exit_code: $rc,
       outcome: $outcome,
       tokens: $tokens,

@@ -186,8 +186,10 @@
     xdg.configFile = {
       pcmanfm-qt.source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/pcmanfm-qt";
       dusky_sites.source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/dusky_sites";
-      "gtk-3.0".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/gtk-3.0";
-      "gtk-4.0".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/gtk-4.0";
+      # Only bookmarks is repo-owned; Noctalia manages noctalia.css, gtk.css and
+      # settings.ini inside the real ~/.config/gtk-3.0 and ~/.config/gtk-4.0 dirs,
+      # so no whole-directory symlinks (they would trap runtime writes in the store).
+      "gtk-3.0/bookmarks".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/gtk-3.0/bookmarks";
     };
   };
 }

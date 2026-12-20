@@ -79,6 +79,9 @@
           templates = {
             enable_builtin_templates = true;
             builtin_ids = [ "umbriel" "luciole" "gtk3" "gtk4" "qt" "btop" "foot" ];
+            # Only the community templates that don't collide with the user
+            # templates below (neovim/obsidian/fzf/yazi stay user-owned).
+            community_ids = [ "antigravity" "opencode" ];
 
             # Blended semantic ANSI hues for terminal & shell programs
             # (mirrors [config.custom_colors] in config/noctalia/cli-templates.toml)

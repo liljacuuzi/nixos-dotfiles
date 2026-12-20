@@ -67,7 +67,15 @@
     dotfiles = "${config.home.homeDirectory}/nixos-dotfiles/config";
     create_symlink = path: config.lib.file.mkOutOfStoreSymlink path;
     configs = {
-      nvim = "nvim";
+      # Per-file/per-subdir symlinks: Noctalia (and nvim itself) write into
+      # ~/.config/nvim at runtime (e.g. lua/matugen.lua), so the dir must be
+      # real; only tracked entries are symlinked into the repo.
+      "nvim/init.lua" = "nvim/init.lua";
+      "nvim/after" = "nvim/after";
+      "nvim/lua/config" = "nvim/lua/config";
+      "nvim/parser" = "nvim/parser";
+      "nvim/plugin" = "nvim/plugin";
+      "nvim/queries" = "nvim/queries";
       "bat/config" = "bat/config";
     };
   in

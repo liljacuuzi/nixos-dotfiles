@@ -257,7 +257,9 @@ in
 
   flake.modules.homeManager.hardware = { config, ... }:
     {
-      xdg.configFile.btop.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/btop";
+      # Per-file symlink only: btop rewrites ~/.config/btop/btop.conf at runtime,
+      # and a whole-dir symlink would pin it into the store.
+      xdg.configFile."btop/btop.conf".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/btop/btop.conf";
 
       programs.zsh.shellAliases = {
         # printing support

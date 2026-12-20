@@ -78,7 +78,7 @@
 
           templates = {
             enable_builtin_templates = true;
-            builtin_ids = [ "umbriel" "luciole" "gtk3" "gtk4" "qt" "btop" "foot" ];
+            builtin_ids = [ "umbriel" "luciole" "gtk3" "gtk4" "qt" "btop" ];
             # Only the community templates that don't collide with the user
             # templates below (neovim/obsidian/fzf/yazi stay user-owned).
             community_ids = [ "antigravity" "opencode" ];
@@ -104,6 +104,10 @@
               sequences = {
                 input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/sequences";
                 output_path = "~/.cache/matugen/sequences";
+              };
+              foot = {
+                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/foot-noctalia.ini";
+                output_path = "~/.cache/matugen/foot-noctalia.ini";
               };
               neovim = {
                 input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/nvim-colors.json";

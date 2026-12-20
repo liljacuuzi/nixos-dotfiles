@@ -7,7 +7,8 @@ set -e
 # Inside Umbriel (Wayland + noctalia running) it delegates to `noctalia msg`
 # (Noctalia hooks then invoke scripts/theme-reload.sh). Outside Umbriel (oxwm /
 # X11 / headless) it renders templates via the `noctalia theme` CLI, syncs
-# ~/.config/noctalia/settings.toml for the reverse Umbriel direction, and runs
+# ~/.local/state/noctalia/settings.toml (XDG_STATE_HOME, Noctalia's real
+# runtime sidecar) for the reverse Umbriel direction, and runs
 # scripts/theme-reload.sh for all live reload sequences.
 #
 # Usage:
@@ -23,7 +24,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/matugen"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}"
 CLI_TEMPLATES_TOML="${CLI_TEMPLATES_TOML:-$REPO_DIR/config/noctalia/cli-templates.toml}"
 DEFAULT_WALLPAPER="$REPO_DIR/walls/tokyo-text.png"
 
@@ -118,11 +119,11 @@ if [ "$MODE" != "dark" ] && [ "$MODE" != "light" ]; then
     exit 1
 fi
 
-# Default scheme: -t flag -> existing cached scheme -> faithful
+# Default scheme: -t flag -> existing cached scheme -> m3-tonal-spot
 if [ -z "$SCHEME" ] && [ -f "$CACHE_DIR/scheme" ]; then
     SCHEME="$(trim "$(cat "$CACHE_DIR/scheme")")"
 fi
-[ -n "$SCHEME" ] || SCHEME="faithful"
+[ -n "$SCHEME" ] || SCHEME="m3-tonal-spot"
 
 # Resolve wallpaper: positional/stdin -> cached wallpaper -> repo default
 ACTIVE_WALL=""
@@ -184,11 +185,13 @@ printf '%s' "$SCHEME" > "$CACHE_DIR/scheme"
 printf '%s' "$MODE" > "$CACHE_DIR/mode"
 
 # ------------------------------------------------------------------------------
-# Safely create or patch ~/.config/noctalia/settings.toml (oxwm -> Umbriel sync)
-# while preserving every other section and key verbatim.
+# Safely create or patch ~/.local/state/noctalia/settings.toml (XDG_STATE_HOME;
+# oxwm -> Umbriel sync) while preserving every other section, comment, and key
+# verbatim. Updates path under [wallpaper.default], [wallpaper.last], and any
+# [wallpaper.monitors.*] table, plus mode/wallpaper_scheme under [theme].
 # ------------------------------------------------------------------------------
-SETTINGS_TOML="$CONFIG_DIR/noctalia/settings.toml"
-mkdir -p "$CONFIG_DIR/noctalia"
+SETTINGS_TOML="$STATE_DIR/noctalia/settings.toml"
+mkdir -p "$STATE_DIR/noctalia"
 touch "$SETTINGS_TOML"
 
 TS_WALLPAPER="$WALLPAPER" TS_MODE="$MODE" TS_SCHEME="$SCHEME" \
@@ -207,14 +210,21 @@ BEGIN {
     curname = ""
 }
 
-function flush_section(    i, l) {
+function indent_of(line,    ind) {
+    ind = line
+    sub(/[^[:space:]].*$/, "", ind)
+    return ind
+}
+
+function flush_section(    i, l, ind) {
     printf "%s\n", curhdr
-    if (curname == "wallpaper.default") {
+    if (curname == "wallpaper.default" || curname == "wallpaper.last" || curname ~ /^wallpaper\.monitors\./) {
         seenp = 0
         for (i = 0; i < nbody; i++) {
             l = body[i]
             if (l ~ /^[[:space:]]*path[[:space:]]*=/) {
-                printf "path = \"%s\"\n", wp
+                ind = indent_of(l)
+                printf "%spath = \"%s\"\n", ind, wp
                 seenp = 1
             } else {
                 print l
@@ -225,14 +235,15 @@ function flush_section(    i, l) {
         sees = 0; seem = 0; seesch = 0
         for (i = 0; i < nbody; i++) {
             l = body[i]
+            ind = indent_of(l)
             if (l ~ /^[[:space:]]*source[[:space:]]*=/) {
-                printf "source = \"wallpaper\"\n"
+                printf "%ssource = \"wallpaper\"\n", ind
                 sees = 1
             } else if (l ~ /^[[:space:]]*mode[[:space:]]*=/) {
-                printf "mode = \"%s\"\n", md
+                printf "%smode = \"%s\"\n", ind, md
                 seem = 1
             } else if (l ~ /^[[:space:]]*wallpaper_scheme[[:space:]]*=/) {
-                printf "wallpaper_scheme = \"%s\"\n", sc
+                printf "%swallpaper_scheme = \"%s\"\n", ind, sc
                 seesch = 1
             } else {
                 print l

@@ -5,9 +5,10 @@
 #   scripts/theme-reload.sh  (shared session-aware live reload & state sync)
 #
 # Runs against a fully isolated TMP_HOME so it never touches the live
-# ~/.cache/matugen, ~/.config/noctalia/settings.toml, Obsidian vault, or any
-# running X11/Wayland daemons. X11-only commands are stubbed and logged so we
-# can assert they are (not) invoked per session type.
+# ~/.cache/matugen, ~/.local/state/noctalia/settings.toml (Noctalia's real
+# runtime sidecar), Obsidian vault, or any running X11/Wayland daemons.
+# X11-only commands are stubbed and logged so we can assert they are (not)
+# invoked per session type.
 # ==============================================================================
 set -uo pipefail
 
@@ -21,6 +22,7 @@ trap 'rm -rf "$TMP_HOME"' EXIT
 
 export HOME="$TMP_HOME"
 export XDG_CONFIG_HOME="$TMP_HOME/.config"
+export XDG_STATE_HOME="$TMP_HOME/.local/state"
 export XDG_CACHE_HOME="$TMP_HOME/.cache"
 export THEME_RELOAD_DRY_SYSTEM=1
 
@@ -60,7 +62,7 @@ assert_file() {
 # ------------------------------------------------------------------------------
 # Isolated environment setup
 # ------------------------------------------------------------------------------
-mkdir -p "$XDG_CONFIG_HOME/noctalia" "$XDG_CACHE_HOME/matugen" "$TMP_HOME/bin"
+mkdir -p "$XDG_STATE_HOME/noctalia" "$XDG_CACHE_HOME/matugen" "$TMP_HOME/bin"
 
 # Standalone CLI template config with hardcoded /home/smalldog paths rewritten
 # into the isolated TMP_HOME (production default stays clean).
@@ -86,25 +88,93 @@ export PATH="$TMP_HOME/bin:$PATH"
 
 WALLPAPER_A="$REPO_DIR/walls/favs/grey-sky-grass-field.png"
 WALLPAPER_B="$REPO_DIR/walls/tokyo-text.png"
-SETTINGS="$XDG_CONFIG_HOME/noctalia/settings.toml"
+SETTINGS="$XDG_STATE_HOME/noctalia/settings.toml"
 CACHE="$XDG_CACHE_HOME/matugen"
 
-# Pre-existing settings.toml with unrelated keys/sections that MUST survive
-# every patch (Review Focus #3).
+# Print a table's header line plus every body line verbatim, up to (not
+# including) the next table header.
+toml_section() {
+    awk -v want="$1" '
+        /^[[:space:]]*\[[^]]+\][[:space:]]*$/ {
+            h = $0
+            sub(/^[[:space:]]*\[/, "", h)
+            sub(/\].*$/, "", h)
+            gsub(/[[:space:]]/, "", h)
+            inf = (h == want)
+            if (inf) print
+            next
+        }
+        inf { print }
+    ' "$SETTINGS"
+}
+
+# Pre-existing runtime settings.toml (Noctalia's real sidecar lives under
+# XDG_STATE_HOME) with unrelated keys/sections that MUST survive every patch
+# verbatim (Review Focus #3), plus wallpaper.default/last/monitors paths that
+# MUST be repointed at the active wallpaper. Note: the noctalia CLI itself
+# re-serializes this file on its first run (adds config_version, normalizes
+# arrays, strips comments); theme-switch.sh patches it afterwards.
 cat > "$SETTINGS" <<'EOF'
 # Noctalia settings (test fixture)
 [shell]
 font_family = "JetBrainsMono Nerd Font"
 
+[bar.default]
+position = "top"
+thickness = 32
+transparent = true
+
 [bar.status]
 show = true
 padding = 4
+
+[plugins]
+enabled = [
+    "ashmitw/wallpaper-station",
+]
+
+[wallpaper]
+directory = "/fixture/walls"
+
+    [wallpaper.default]
+    path = "/fixture/old-default.png"
+
+    [wallpaper.last]
+    path = "/fixture/old-last.png"
+
+    [wallpaper.monitors.eDP-1]
+    path = "/fixture/old-edp1.png"
+
+[theme]
+source = "wallpaper"
+mode = "dark"
+wallpaper_scheme = "faithful"
 EOF
+
+# ==============================================================================
+# Scenario 0: theme-switch.sh with NO -t flag and no cached scheme: the default
+# fallback scheme is m3-tonal-spot, persisted to the cache and patched into the
+# XDG_STATE_HOME settings.toml.
+# ==============================================================================
+rc=0
+out="$(WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" "$WALLPAPER_A" < /dev/null 2>&1)" || rc=$?
+assert_eq "0" "$rc" "s0_switch_rc"
+assert_eq "m3-tonal-spot" "$(cat "$CACHE/scheme" 2>/dev/null)" "s0_default_scheme_cache"
+
+s="$(cat "$SETTINGS")"
+assert_contains "wallpaper_scheme = \"m3-tonal-spot\"" "$s" "s0_settings_scheme_default"
+assert_contains "path = \"$WALLPAPER_A\"" "$s" "s0_settings_wp_path"
+
+# Snapshot the CLI-normalized [bar.default] / [plugins] blocks (the noctalia
+# CLI re-serializes settings.toml on its first run) so scenario 1 can prove
+# the patcher leaves them byte-for-byte intact across a later patch cycle.
+BAR_DEFAULT_BEFORE="$(toml_section "bar.default")"
+PLUGINS_BEFORE="$(toml_section "plugins")"
 
 # ==============================================================================
 # Scenario 1: theme-switch.sh in X11/offline mode (WAYLAND_DISPLAY="" DISPLAY="")
 # with --light and -t m3-content: renders templates, writes cache state files,
-# and creates/patches settings.toml while preserving unrelated keys.
+# and patches the XDG_STATE_HOME settings.toml while preserving unrelated keys.
 # ==============================================================================
 rc=0
 out="$(WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" "$WALLPAPER_A" --light -t m3-content 2>&1)" || rc=$?
@@ -147,22 +217,46 @@ assert_file "$TMP_HOME/.local/share/Steam/millennium/themes/Material-Theme/css/m
 leftover="$(grep -rlI '{{' "$CACHE" "$XDG_CONFIG_HOME/matugen" 2>/dev/null || true)"
 assert_eq "" "$leftover" "s1_no_unresolved_tokens"
 
-# settings.toml patched with wallpaper.default + theme keys
+# settings.toml patched with wallpaper.default/last/monitors + theme keys
 s="$(cat "$SETTINGS")"
 assert_contains "[wallpaper.default]" "$s" "s1_settings_wp_section"
-assert_contains "path = \"$WALLPAPER_A\"" "$s" "s1_settings_wp_path"
+assert_contains "[wallpaper.last]" "$s" "s1_settings_wp_last_section"
+assert_contains "[wallpaper.monitors.eDP-1]" "$s" "s1_settings_wp_monitors_section"
+assert_eq "3" "$(grep -cF "path = \"$WALLPAPER_A\"" "$SETTINGS")" "s1_settings_all_wp_paths_updated"
+if grep -q "/fixture/old-" "$SETTINGS"; then
+    echo "FAIL [s1_no_stale_wp_paths]: stale fixture wallpaper paths remain in $SETTINGS" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
 assert_contains "[theme]" "$s" "s1_settings_theme_section"
 assert_contains "source = \"wallpaper\"" "$s" "s1_settings_theme_source"
 assert_contains "mode = \"light\"" "$s" "s1_settings_theme_mode"
 assert_contains "wallpaper_scheme = \"m3-content\"" "$s" "s1_settings_theme_scheme"
 
-# Pre-existing unrelated keys/sections preserved verbatim
-assert_contains "# Noctalia settings (test fixture)" "$s" "s1_preserved_comment"
+# Pre-existing unrelated keys/sections preserved verbatim (comments are
+# normalized away by the noctalia CLI's first-run re-serialization, so only
+# sections/keys are asserted here)
 assert_contains "[shell]" "$s" "s1_preserved_shell_section"
 assert_contains "font_family = \"JetBrainsMono Nerd Font\"" "$s" "s1_preserved_font"
 assert_contains "[bar.status]" "$s" "s1_preserved_bar_section"
 assert_contains "show = true" "$s" "s1_preserved_bar_show"
 assert_contains "padding = 4" "$s" "s1_preserved_bar_padding"
+assert_contains "[wallpaper]" "$s" "s1_preserved_wallpaper_section"
+assert_contains "directory = \"/fixture/walls\"" "$s" "s1_preserved_wallpaper_directory"
+
+# [bar.default] and [plugins] survive completely intact (byte-for-byte)
+assert_eq "$BAR_DEFAULT_BEFORE" "$(toml_section "bar.default")" "s1_bar_default_verbatim"
+assert_eq "$PLUGINS_BEFORE" "$(toml_section "plugins")" "s1_plugins_verbatim"
+
+# Noctalia's runtime settings.toml lives under XDG_STATE_HOME; the stale
+# ~/.config/noctalia/settings.toml orphan must NOT be recreated there.
+if [ -e "$XDG_CONFIG_HOME/noctalia/settings.toml" ]; then
+    echo "FAIL [s1_no_config_home_orphan]: $XDG_CONFIG_HOME/noctalia/settings.toml was created" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
 
 # theme-reload.sh side effects (invoked by theme-switch.sh), light mode
 assert_contains "gtk-contained.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s1_gtk_base_light"

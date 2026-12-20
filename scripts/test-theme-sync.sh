@@ -180,7 +180,7 @@ EOF
 # XDG_STATE_HOME settings.toml.
 # ==============================================================================
 rc=0
-out="$(WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" "$WALLPAPER_A" < /dev/null 2>&1)" || rc=$?
+WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" "$WALLPAPER_A" < /dev/null 2>&1 || rc=$?
 assert_eq "0" "$rc" "s0_switch_rc"
 assert_eq "m3-tonal-spot" "$(cat "$CACHE/scheme" 2>/dev/null)" "s0_default_scheme_cache"
 
@@ -200,7 +200,7 @@ PLUGINS_BEFORE="$(toml_section "plugins")"
 # and patches the XDG_STATE_HOME settings.toml while preserving unrelated keys.
 # ==============================================================================
 rc=0
-out="$(WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" "$WALLPAPER_A" --light -t m3-content 2>&1)" || rc=$?
+WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" "$WALLPAPER_A" --light -t m3-content 2>&1 || rc=$?
 assert_eq "0" "$rc" "s1_switch_rc"
 
 # Cache state persisted (Umbriel -> oxwm sync files)
@@ -299,7 +299,7 @@ assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME
 # the dark Adwaita base, and gtk prefer-dark-theme becomes 1.
 # ==============================================================================
 rc=0
-out="$(WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" --dark < /dev/null 2>&1)" || rc=$?
+WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" --dark < /dev/null 2>&1 || rc=$?
 assert_eq "0" "$rc" "s2_switch_rc"
 
 assert_eq "dark" "$(cat "$CACHE/mode" 2>/dev/null)" "s2_cache_mode_dark"
@@ -335,7 +335,7 @@ assert_eq "" "$leftover" "s2_no_unresolved_tokens"
 X11_LOG_PRE="$(cat "$X11_LOG")"
 
 rc=0
-out="$(WAYLAND_DISPLAY=wayland-0 NOCTALIA_THEME_MODE=light NOCTALIA_WALLPAPER_PATH="$WALLPAPER_B" bash "$THEME_RELOAD" 2>&1)" || rc=$?
+WAYLAND_DISPLAY=wayland-0 NOCTALIA_THEME_MODE=light NOCTALIA_WALLPAPER_PATH="$WALLPAPER_B" bash "$THEME_RELOAD" 2>&1 || rc=$?
 assert_eq "0" "$rc" "s3_reload_rc"
 
 assert_eq "$WALLPAPER_B" "$(cat "$CACHE/wallpaper" 2>/dev/null)" "s3_cache_wallpaper_from_env"
@@ -354,7 +354,7 @@ assert_eq "$X11_LOG_PRE" "$(cat "$X11_LOG")" "s3_no_x11_calls"
 # in headless mode: flags win over cache state; X11 path skipped (DISPLAY empty).
 # ==============================================================================
 rc=0
-out="$(WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_RELOAD" --mode dark --wallpaper "$WALLPAPER_A" --scheme vibrant < /dev/null 2>&1)" || rc=$?
+WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_RELOAD" --mode dark --wallpaper "$WALLPAPER_A" --scheme vibrant < /dev/null 2>&1 || rc=$?
 assert_eq "0" "$rc" "s3b_reload_rc"
 
 assert_eq "$WALLPAPER_A" "$(cat "$CACHE/wallpaper" 2>/dev/null)" "s3b_cache_wallpaper_flag"

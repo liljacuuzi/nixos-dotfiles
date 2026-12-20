@@ -31,7 +31,7 @@ assert_contains() {
 }
 
 setup_env() {
-  rm -rf "$TMP_DIR/bin" "$TMP_DIR/t3home" "$TMP_DIR/logs" "$TMP_DIR/proj"
+  rm -rf "${TMP_DIR:?}/bin" "${TMP_DIR:?}/t3home" "${TMP_DIR:?}/logs" "${TMP_DIR:?}/proj"
   mkdir -p "$TMP_DIR/bin" "$TMP_DIR/t3home/userdata" "$TMP_DIR/logs" "$TMP_DIR/proj"
   printf '{"pid":%d,"origin":"http://127.0.0.1:3773"}\n' "$$" > "$TMP_DIR/t3home/userdata/server-runtime.json"
   cat > "$TMP_DIR/bin/curl" <<'EOF'

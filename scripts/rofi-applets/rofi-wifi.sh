@@ -57,7 +57,7 @@ declare -A SSID_SEC=()
 declare -A SSID_NAME=()
 
 if [ "$wifi_radio" = "enabled" ]; then
-    while IFS=: read -r in_use ssid signal security; do
+    while IFS=: read -r _ ssid signal security; do
         [ -n "$ssid" ] || continue
         # Deduplicate SSIDs (nmcli lists multiple APs per SSID)
         [ -z "${SSID_SEC[$ssid]+x}" ] || continue

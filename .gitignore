@@ -1,2 +1,5 @@
 hardware-configuration.nix
 docs/superpowers/
+config/st/*.o
+config/st/st
+result

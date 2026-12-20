@@ -173,19 +173,4 @@ return function(modkey)
         { { modkey }, "Space" },
         { {},         "T" }
     }, oxwm.spawn_terminal())
-
-    oxwm.key.chord({
-        { { modkey }, "F" },
-        { {},         "B" }
-    }, oxwm.spawn({ "sh", "-c", "$HOME/repos/dmenu-scripts/bookmarks-dmenu.sh" }))
-
-    oxwm.key.chord({
-        { { modkey }, "F" },
-        { {},         "F" }
-    }, oxwm.spawn({ "sh", "-c", "$HOME/repos/dmenu-scripts/repos-dmenu.sh" }))
-
-    oxwm.key.chord({
-        { { modkey }, "F" },
-        { {},         "O" }
-    }, oxwm.spawn({ "sh", "-c", "$HOME/repos/dmenu-scripts/tmux-dmenu.sh" }))
 end

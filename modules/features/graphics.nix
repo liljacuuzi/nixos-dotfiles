@@ -73,7 +73,7 @@
         enable = true;
         hooks = {
           postswitch = {
-            "wallpaper" = "test -f ~/.fehbg && ~/.fehbg || ${pkgs.feh}/bin/feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png";
+            "wallpaper" = "test -f ~/.fehbg && ~/.fehbg || ${pkgs.feh}/bin/feh --bg-scale ~/nixos-dotfiles/walls/tokyo-text.png";
           };
         };
 profiles = {

@@ -35,7 +35,6 @@ in
     enable = true;
     autoRepeatDelay = 200;
     autoRepeatInterval = 35;
-    windowManager.awesome.enable = true;
     windowManager.oxwm.enable = true;
 
     dpi = 144; # 150% scaling (96 is default 100%)
@@ -831,9 +830,7 @@ in
   # symlink ~/.config entries owned by the desktop feature to the repo trees,
   # plus the dynamic Yazi theme
   xdg.configFile = {
-    awesome.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/awesome";
     rofi.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/rofi";
-    picom.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/picom";
     oxwm.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/oxwm";
     dunst.source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/dunst";
     "greenclip.toml".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/nixos-dotfiles/config/greenclip.toml";

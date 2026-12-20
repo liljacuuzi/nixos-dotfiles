@@ -15,11 +15,26 @@ local modkey = "Mod4"
 local terminal = "st"
 -- Set default layout for all tags
 oxwm.set_layout("dwindle")
--- Color palette - loads matugen generated colors if available, with tokyonight fallback
+-- Color palette - loads Noctalia/Matugen generated colors if available, with inline M3 dark fallback
 package.path = os.getenv("HOME") .. "/.cache/matugen/?.lua;" .. package.path
 local ok, colors = pcall(require, "colors")
 if not ok then
-	colors = require("tokyonight")
+	colors = {
+		fg = "#e4e1e9",
+		bg = "#000000",
+		block_fg = "#bcc3ff",
+		sep = "#46464f",
+		red = "#ffb4ab",
+		green = "#bcc3ff",
+		cyan = "#e4bad9",
+		light_blue = "#bcc3ff",
+		blue = "#c4c5dd",
+		purple = "#e4bad9",
+		lavender = "#c6c5d0",
+		white = "#e4e1e9",
+		grey = "#90909a",
+		border_unfocused = "#383841",
+	}
 end
 -- local tags = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }
 local tags = { "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]", "[9]" } -- Example of nerd font icon tags
@@ -128,7 +143,7 @@ oxwm.set_layout_symbol("dwindle", "[DW]")
 -------------------------------------------------------------------------------
 oxwm.border.set_width(2)
 oxwm.border.set_focused_color(colors.green)
-oxwm.border.set_unfocused_color(colors.grey)
+oxwm.border.set_unfocused_color(colors.border_unfocused or colors.sep)
 -- Smart Enabled = No border if 1 window
 oxwm.gaps.set_smart(false)
 -- Inner gaps (horizontal, vertical) in pixels
@@ -186,8 +201,8 @@ oxwm.bar.set_blocks(blocks)
 oxwm.bar.set_scheme_normal(colors.fg, colors.bg, colors.grey)
 -- Occupied tags
 oxwm.bar.set_scheme_occupied(colors.blue, colors.bg, colors.cyan)
--- Currently selected tag
-oxwm.bar.set_scheme_selected(colors.blue, colors.red, colors.purple)
+-- Currently selected tag (high-contrast dark text on Material You primary pill)
+oxwm.bar.set_scheme_selected(colors.bg, colors.green, colors.green)
 
 -- OR directly set an explicit height in pixels (if supported by your build)
 -- oxwm.bar.set_height(30)
@@ -214,7 +229,7 @@ screen_lock.setup()
 -- oxwm.autostart("picom")
 -- Restore last matugen wallpaper and colors across reboots, with fallback
 oxwm.autostart(
-	"sh -c '[ -f ~/.cache/matugen/colors.Xresources ] && xrdb -merge ~/.cache/matugen/colors.Xresources; if [ -f ~/.cache/matugen/colors.lua ] && [ -f ~/.cache/matugen/wallpaper ]; then feh --bg-scale \"$(cat ~/.cache/matugen/wallpaper)\"; else ~/nixos-dotfiles/scripts/theme-switch.sh --restore || (test -f ~/.fehbg && ~/.fehbg) || feh --bg-scale ~/nixos-dotfiles/walls/2560x1600p/tokyo-text.png; fi'")
+	"sh -c '[ -f ~/.cache/matugen/colors.Xresources ] && xrdb -merge ~/.cache/matugen/colors.Xresources; if [ -f ~/.cache/matugen/colors.lua ] && [ -f ~/.cache/matugen/wallpaper ]; then feh --bg-scale \"$(cat ~/.cache/matugen/wallpaper)\"; else ~/nixos-dotfiles/scripts/theme-switch.sh --restore || (test -f ~/.fehbg && ~/.fehbg) || feh --bg-scale ~/nixos-dotfiles/walls/tokyo-text.png; fi'")
 oxwm.autostart(
 	"sh -c 'if [ -f ~/.cache/matugen/dunstrc ]; then exec dunst -config ~/.cache/matugen/dunstrc; else exec dunst; fi'") -- make sure dunst is running with matugen colors for notifications
 -- oxwm.autostart("nm-applet")

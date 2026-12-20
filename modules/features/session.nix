@@ -68,7 +68,7 @@ EOF
   };
 
   # Fallback wallpaper for SilentSDDM (matches themeswitch default)
-  defaultSddmWallpaper = "/home/smalldog/nixos-dotfiles/walls/2560x1600p/tokyo-text.png";
+  defaultSddmWallpaper = "/home/smalldog/nixos-dotfiles/walls/tokyo-text.png";
 
   # Dynamic Matugen SilentSDDM theme (Material You)
   silentSDDMTheme = pkgs.stdenv.mkDerivation {

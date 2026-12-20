@@ -19,5 +19,6 @@ return {
     white      = "{{ colors.on_surface.default.hex }}",
 
     -- Utility
-    grey       = "{{ colors.outline.default.hex }}",
+    grey             = "{{ colors.outline.default.hex }}",
+    border_unfocused = "{{ colors.surface_container_high.default.hex }}",
 }

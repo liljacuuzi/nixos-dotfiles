@@ -102,6 +102,172 @@ read_message() {
   fi
 }
 
+summarize_run_output() {
+  local backend="$1"
+  local rc="$2"
+  local out_file="$3"
+  local err_file="$4"
+
+  local events_json="[]"
+  local parse_fallback="false"
+  local raw_out_tail=""
+
+  if [ -s "$out_file" ]; then
+    if ! events_json="$(jq -sc '.' "$out_file" 2>/dev/null)"; then
+      events_json="[]"
+      parse_fallback="true"
+      raw_out_tail="$(tail -c 600 "$out_file" 2>/dev/null || true)"
+    fi
+  else
+    if [ "$rc" -ne 0 ]; then
+      parse_fallback="true"
+    fi
+  fi
+
+  local stderr_text=""
+  if [ -s "$err_file" ]; then
+    stderr_text="$(tail -c 1200 "$err_file" 2>/dev/null || true)"
+  fi
+
+  local extracted
+  extracted="$(printf '%s' "$events_json" | jq -c '
+    def first_str(f): ([ .[] | f | select(type == "string" and length > 0) ] | first // null);
+    def last_str(f): ([ .[] | f | select(type == "string" and length > 0) ] | last // null);
+    {
+      id: first_str(.threadId // .thread.id // .sessionID // .sessionId // .session.id // .info.id // .id),
+      outcome: last_str(.outcome // .status // .info.outcome),
+      tokens: ([ .[] | (.tokens // .usage // .info.tokens // .part.tokens) | select(type == "object") ] | last // null),
+      reply: (
+        [
+          .[] |
+          (
+            (.reply | select(type == "string" and length > 0)),
+            (.output | select(type == "string" and length > 0)),
+            (.message | select(type == "string" and length > 0)),
+            (select(.type == "text" or .part.type == "text") | .part.text | select(type == "string" and length > 0)),
+            (select(.type == "text") | .text | select(type == "string" and length > 0)),
+            (.content | select(type == "string" and length > 0)),
+            ((.content // [])[]? | select(.type == "text") | .text | select(type == "string" and length > 0))
+          )
+        ] | last // ""
+      ),
+      json_error: (
+        [
+          .[] |
+          (
+            (.error | select(type == "string" and length > 0)),
+            (.error.message? | select(type == "string" and length > 0)),
+            (.part.error? | select(type == "string" and length > 0)),
+            (select(.type == "error" or .part.type == "error") | (.message // .part.message // .part.text // .text) | select(type == "string" and length > 0))
+          )
+        ] | join("\n")
+      )
+    }
+  ')"
+
+  local run_id tokens_json outcome_val
+  run_id="$(printf '%s' "$extracted" | jq -r '.id // empty')"
+  tokens_json="$(printf '%s' "$extracted" | jq -c '.tokens')"
+  outcome_val="$(printf '%s' "$extracted" | jq -r '.outcome // empty')"
+
+  if [ "$backend" = "opencode" ] && [ "$tokens_json" = "null" ] && [[ "$run_id" == ses_* ]] && command -v opencode >/dev/null 2>&1; then
+    local exported=""
+    if exported="$(opencode session export "$run_id" </dev/null 2>/dev/null)"; then
+      local exp_tokens exp_outcome
+      exp_tokens="$(printf '%s' "$exported" | jq -c '.info.tokens // null' 2>/dev/null || printf 'null')"
+      if [ "$exp_tokens" != "null" ]; then
+        tokens_json="$exp_tokens"
+      fi
+      if [ -z "$outcome_val" ]; then
+        exp_outcome="$(printf '%s' "$exported" | jq -r '.info.outcome // empty' 2>/dev/null || true)"
+        if [ -n "$exp_outcome" ]; then
+          outcome_val="$exp_outcome"
+        fi
+      fi
+    fi
+  fi
+
+  jq -nc \
+    --arg backend "$backend" \
+    --argjson rc "$rc" \
+    --argjson ctx "$QWEN_CONTEXT_LIMIT" \
+    --argjson parse_fallback "$parse_fallback" \
+    --argjson extracted "$extracted" \
+    --argjson tokens "$tokens_json" \
+    --arg outcome_override "$outcome_val" \
+    --arg stderr_text "$stderr_text" \
+    --arg raw_out_tail "$raw_out_tail" \
+    '
+    def last_capture($text; $re):
+      ([$text | match($re; "g") | .captures[0].string] | last // null);
+
+    ($extracted.reply // "") as $reply |
+    ([
+      ($extracted.json_error | select(length > 0)),
+      ($stderr_text | select(length > 0)),
+      ($raw_out_tail | select(length > 0))
+    ] | join("\n")) as $err_joined |
+    (if ($err_joined | length) == 0 then null
+     elif ($err_joined | length) > 1200 then $err_joined[-1200:]
+     else $err_joined end) as $error |
+    (($error // "") + "\n" + $reply) as $haystack |
+
+    last_capture($reply; "(?:^|\\n)STATUS:[ \\t]*([A-Z_]+)") as $reply_status |
+    last_capture($reply; "(?:^|\\n)REASON:[ \\t]*([A-Z_]+)") as $reply_reason |
+
+    (($haystack | test("(503|fatal error|stopped [0-9]+ times|quarantine)"; "i"))
+      and ($haystack | test("(10[ \\t]*min|ten[ \\t]*min|minutes|wait|503|quarantine)"; "i"))) as $is_cooldown |
+    ($haystack | test("((http[ \\t]*)?400.*(context|prompt)|(context|prompt).*400|context length exceeded|prompt too long|exceeds (engine |the )?context|context window exceeded)"; "i")) as $is_ctx400 |
+
+    (if ($tokens != null) and ($ctx > 0) then
+       ((($tokens.input // 0) + ($tokens.output // 0) + ($tokens.reasoning // 0)) / $ctx)
+     else null end) as $ratio |
+
+    (if ($reply_status == "DONE" or $reply_status == "NEED_HELP") then $reply_status
+     elif ($rc != 0 or $is_cooldown or $is_ctx400 or $parse_fallback) then "ERROR"
+     elif ($outcome_override == "done" or $outcome_override == "succeeded") then "DONE"
+     else "UNKNOWN" end) as $status |
+
+    (if $reply_reason != null then $reply_reason
+     elif $is_cooldown then "STRATA_COOLDOWN"
+     elif $is_ctx400 then "STRATA_CONTEXT_400"
+     else null end) as $reason |
+
+    (if ($outcome_override | length) > 0 then $outcome_override
+     elif $status == "NEED_HELP" then "need_help"
+     elif $rc == 0 then "done"
+     else "failed" end) as $outcome |
+
+    ([
+      (if $status == "NEED_HELP" then "need_help" else empty end),
+      (if ($reason == "CONTEXT_LIMIT" or $is_ctx400) then "context_limit" else empty end),
+      (if $reason == "TOO_HARD" then "too_hard" else empty end),
+      (if $reason == "BLOCKED" then "blocked" else empty end),
+      (if $reason == "CHROME_ALLOW" then "chrome_allow" else empty end),
+      (if $is_cooldown then "strata_cooldown" else empty end),
+      (if $is_ctx400 then "strata_context_400" else empty end),
+      (if ($ratio != null and $ratio >= 0.85) then "high_context_usage" else empty end),
+      (if $rc != 0 then "nonzero_exit" else empty end),
+      (if $parse_fallback then "parse_fallback" else empty end)
+    ] | unique) as $signals |
+
+    {
+      backend: $backend,
+      id: $extracted.id,
+      exit_code: $rc,
+      outcome: $outcome,
+      tokens: $tokens,
+      context_limit: $ctx,
+      context_limit_ratio: $ratio,
+      status: $status,
+      reason: $reason,
+      signals: $signals,
+      error: $error,
+      reply: $reply
+    }
+    '
+}
+
 cmd_run() {
   local project="" title="" msg=""
   while [ $# -gt 0 ]; do
@@ -148,7 +314,10 @@ cmd_run() {
 
   check_strata >/dev/null
 
-  local rc=0
+  local rc=0 out_file err_file
+  out_file="$(mktemp)"
+  err_file="$(mktemp)"
+
   if t3_origin_if_running >/dev/null; then
     # Auto-register a local directory as a T3 Code project if not already tracked
     if [ -d "$project" ] && ! t3 thread list --project "$project" </dev/null >/dev/null 2>&1; then
@@ -168,15 +337,18 @@ cmd_run() {
     args+=("$project" "-")
 
     if [ "$msg" = "-" ]; then
-      t3 "${args[@]}" || rc=$?
+      t3 "${args[@]}" >"$out_file" 2>"$err_file" || rc=$?
     else
-      printf '%s' "$msg" | t3 "${args[@]}" || rc=$?
+      printf '%s' "$msg" | t3 "${args[@]}" >"$out_file" 2>"$err_file" || rc=$?
     fi
+    summarize_run_output "t3" "$rc" "$out_file" "$err_file"
+    rm -f "$out_file" "$err_file"
     return "$rc"
   fi
 
   # Fallback: headless OpenCode when T3 Code server is not running (e.g. standalone agy CLI)
   if ! command -v opencode >/dev/null 2>&1; then
+    rm -f "$out_file" "$err_file"
     echo "qwen-task run: T3 Code is stopped and opencode CLI is not on PATH" >&2
     return 1
   fi
@@ -196,10 +368,12 @@ cmd_run() {
   oc_args+=(-- "$prompt_text")
 
   if [ -d "$project" ]; then
-    (cd "$project" && opencode "${oc_args[@]}") || rc=$?
+    (cd "$project" && opencode "${oc_args[@]}") >"$out_file" 2>"$err_file" || rc=$?
   else
-    opencode "${oc_args[@]}" || rc=$?
+    opencode "${oc_args[@]}" >"$out_file" 2>"$err_file" || rc=$?
   fi
+  summarize_run_output "opencode" "$rc" "$out_file" "$err_file"
+  rm -f "$out_file" "$err_file"
   return "$rc"
 }
 
@@ -212,24 +386,32 @@ cmd_reply() {
     return 1
   fi
 
-  local rc=0
+  local rc=0 out_file err_file
+  out_file="$(mktemp)"
+  err_file="$(mktemp)"
+
   if [[ "$thread_id" != ses_* ]] && t3_origin_if_running >/dev/null; then
     if [ "$msg" = "-" ]; then
-      t3 thread send --wait --json "$thread_id" "-" || rc=$?
+      t3 thread send --wait --json "$thread_id" "-" >"$out_file" 2>"$err_file" || rc=$?
     else
-      printf '%s' "$msg" | t3 thread send --wait --json "$thread_id" "-" || rc=$?
+      printf '%s' "$msg" | t3 thread send --wait --json "$thread_id" "-" >"$out_file" 2>"$err_file" || rc=$?
     fi
+    summarize_run_output "t3" "$rc" "$out_file" "$err_file"
+    rm -f "$out_file" "$err_file"
     return "$rc"
   fi
 
   if ! command -v opencode >/dev/null 2>&1; then
+    rm -f "$out_file" "$err_file"
     echo "qwen-task reply: T3 Code is stopped and opencode CLI is not on PATH" >&2
     return 1
   fi
 
   local prompt_text
   prompt_text="$(read_message "$msg")"
-  opencode run --model "$QWEN_MODEL" --auto --format json --session "$thread_id" -- "$prompt_text" || rc=$?
+  opencode run --model "$QWEN_MODEL" --auto --format json --session "$thread_id" -- "$prompt_text" >"$out_file" 2>"$err_file" || rc=$?
+  summarize_run_output "opencode" "$rc" "$out_file" "$err_file"
+  rm -f "$out_file" "$err_file"
   return "$rc"
 }
 

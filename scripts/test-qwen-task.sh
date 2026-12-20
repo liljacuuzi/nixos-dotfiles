@@ -47,6 +47,9 @@ exit "\${STUB_T3_EXIT:-0}"
 EOF
   cat > "$TMP_DIR/bin/opencode" <<EOF
 #!/usr/bin/env bash
+if [ "\${1:-}" = "session" ]; then
+  exit 1
+fi
 pwd > "$TMP_DIR/logs/opencode_cwd.txt"
 printf '%s\n' "\$@" > "$TMP_DIR/logs/opencode_args.txt"
 printf '{"sessionID":"ses_abc123","status":"done"}\n'
@@ -263,6 +266,148 @@ out="$(run_target show t-1 5 </dev/null)" || rc=$?
 assert_eq "0" "$rc" "test_show_t3_rc"
 t3_args="$(tr '\n' ' ' < "$TMP_DIR/logs/t3_args.txt")"
 assert_contains "thread show --messages 5 --json t-1" "$t3_args" "test_show_t3_args"
+
+# 16. test_run_opencode_jsonl_need_help_context_limit_even_rc0
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ] && [ "${2:-}" = "export" ]; then
+  printf '{"info":{"id":"ses_abc123","outcome":"succeeded","tokens":{"input":120000,"output":2000,"reasoning":1000}},"messages":[]}\n'
+  exit 0
+fi
+printf '{"type":"step_start","sessionID":"ses_abc123"}\n'
+printf '{"type":"tool_use","sessionID":"ses_abc123","part":{"tool":"read","text":"file content"}}\n'
+printf '{"type":"tool_use","sessionID":"ses_abc123","part":{"tool":"bash","text":"test output"}}\n'
+printf '{"type":"text","sessionID":"ses_abc123","part":{"type":"text","text":"Working through it..."}}\n'
+printf '{"type":"text","sessionID":"ses_abc123","part":{"type":"text","text":"Hit context limit.\\nSTATUS: NEED_HELP\\nREASON: CONTEXT_LIMIT\\nTRIED: read big file\\nERROR: context near full\\nQUESTION: narrow scope"}}\n'
+exit 0
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'do task' | run_target run --project "$TMP_DIR/proj" --title "T16" -)" || rc=$?
+assert_eq "0" "$rc" "test_run_oc_need_help_rc0"
+jq_rc=0
+echo "$out" | jq -e '.backend == "opencode" and .id == "ses_abc123" and .exit_code == 0 and .status == "NEED_HELP" and .reason == "CONTEXT_LIMIT" and (.signals | index("need_help") != null) and (.signals | index("context_limit") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_oc_need_help_json"
+
+# 17. test_run_t3_need_help_too_hard
+setup_env
+cat > "$TMP_DIR/bin/t3" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '{"threadId":"t-2","status":"waiting","reply":"Attempted refactor.\\nSTATUS: NEED_HELP\\nREASON: TOO_HARD\\nTRIED: two approaches\\nERROR: circular deps\\nQUESTION: Gemini please take over"}\n'
+exit 2
+EOF
+chmod +x "$TMP_DIR/bin/t3"
+rc=0
+out="$(printf 'hard task' | run_target run --project "$TMP_DIR/proj" --title "T17" -)" || rc=$?
+assert_eq "2" "$rc" "test_run_t3_too_hard_rc"
+jq_rc=0
+echo "$out" | jq -e '.backend == "t3" and .id == "t-2" and .exit_code == 2 and .status == "NEED_HELP" and .reason == "TOO_HARD" and (.signals | index("need_help") != null) and (.signals | index("too_hard") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_t3_too_hard_json"
+
+# 18. test_run_opencode_strata_400_context_overflow
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ]; then exit 1; fi
+printf '{"type":"step_start","sessionID":"ses_400"}\n'
+echo "HTTP 400: prompt exceeds engine context length" >&2
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'huge task' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "1" "$rc" "test_run_strata_400_rc"
+jq_rc=0
+echo "$out" | jq -e '.id == "ses_400" and .status == "ERROR" and .reason == "STRATA_CONTEXT_400" and (.signals | index("context_limit") != null) and (.signals | index("strata_context_400") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_strata_400_json"
+
+# 19. test_run_strata_503_cooldown
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ]; then exit 1; fi
+echo "503: the GPU reported a fatal error 3 times in 10 minutes" >&2
+exit 1
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'retry task' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "1" "$rc" "test_run_strata_503_rc"
+jq_rc=0
+echo "$out" | jq -e '.status == "ERROR" and .reason == "STRATA_COOLDOWN" and (.signals | index("strata_cooldown") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_strata_503_json"
+
+# 20. test_run_non_json_crash_parse_fallback
+setup_env
+cat > "$TMP_DIR/bin/t3" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+echo "fatal: segmentation fault" >&2
+exit 139
+EOF
+chmod +x "$TMP_DIR/bin/t3"
+rc=0
+out="$(printf 'crash task' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "139" "$rc" "test_run_non_json_crash_rc"
+jq_rc=0
+echo "$out" | jq -e '.backend == "t3" and .exit_code == 139 and .status == "ERROR" and (.signals | index("parse_fallback") != null) and (.signals | index("nonzero_exit") != null) and (.error | contains("segmentation fault"))' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_non_json_crash_json"
+
+# 21. test_run_opencode_high_context_usage_signal
+setup_env
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ] && [ "${2:-}" = "export" ] && [ "${3:-}" = "ses_hi" ]; then
+  printf '{"info":{"id":"ses_hi","outcome":"succeeded","tokens":{"input":180000,"output":2000,"reasoning":1000}},"messages":[]}\n'
+  exit 0
+fi
+printf '{"type":"text","sessionID":"ses_hi","part":{"type":"text","text":"All good.\\nSTATUS: DONE\\nFILES: a.nix\\nVERIFICATION: ok"}}\n'
+exit 0
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'near limit task' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
+assert_eq "0" "$rc" "test_run_high_ctx_rc"
+jq_rc=0
+echo "$out" | jq -e '.id == "ses_hi" and .status == "DONE" and (.context_limit_ratio > 0.85) and (.signals | index("high_context_usage") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_high_ctx_json"
+
+# 22. test_reply_emits_structured_summary
+setup_env
+cat > "$TMP_DIR/bin/t3" <<'EOF'
+#!/usr/bin/env bash
+cat >/dev/null
+printf '{"threadId":"t-9","status":"done","reply":"Fixed.\\nSTATUS: DONE\\nFILES: b.nix\\nVERIFICATION: pass"}\n'
+exit 0
+EOF
+chmod +x "$TMP_DIR/bin/t3"
+rc=0
+out="$(printf 'use fix' | run_target reply t-9 -)" || rc=$?
+assert_eq "0" "$rc" "test_reply_t3_summary_rc"
+jq_rc=0
+echo "$out" | jq -e '.backend == "t3" and .id == "t-9" and .status == "DONE" and (.reply | contains("Fixed."))' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_reply_t3_summary_json"
+
+printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
+cat > "$TMP_DIR/bin/opencode" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = "session" ]; then exit 1; fi
+printf '{"type":"text","sessionID":"ses_rep","part":{"type":"text","text":"Done.\\nSTATUS: DONE\\nFILES: c.nix\\nVERIFICATION: pass"}}\n'
+exit 0
+EOF
+chmod +x "$TMP_DIR/bin/opencode"
+rc=0
+out="$(printf 'finish it' | run_target reply ses_rep -)" || rc=$?
+assert_eq "0" "$rc" "test_reply_oc_summary_rc"
+jq_rc=0
+echo "$out" | jq -e '.backend == "opencode" and .id == "ses_rep" and .status == "DONE" and (.reply | contains("Done."))' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_reply_oc_summary_json"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

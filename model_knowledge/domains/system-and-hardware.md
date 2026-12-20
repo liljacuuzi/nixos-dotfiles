@@ -1,18 +1,18 @@
 # System Core, Dendritic NixOS, Hardware & Power
 
 > **Master Router & Filing Rules:** [../model-setup.md](../model-setup.md)
-> **Owns:** `modules/flake/*`, `modules/hosts/*`, `modules/features/{core,boot,graphics,power,hardware}.nix`, `scripts/openrgb*` / `oxwm-rgb-sync`
-> **Scope:** Host identity, passwordless `nrs`, dendritic `flake-parts` + `import-tree` architecture, boot/kernel/NVIDIA graphics, AC/battery power switching, Lenovo Legion OpenRGB, `btop` dual-GPU monitoring, Obsidian Electron 43 pin, and system-wide `EDITOR`/`VISUAL`.
+> **Owns:** `modules/flake/*`, `modules/options.nix`, `modules/profiles/*`, `modules/hosts/*`, `modules/features/{core,boot,graphics,power,hardware}.nix`
+> **Scope:** Host identity, `my.*` options & hardware profiles (`cpu-intel`, `gpu-nvidia-prime`, `laptop`, `lenovo-legion-15iax11`, `oled`), passwordless `nrs` (`#$(hostname)`), CachyOS Attic cache, dendritic `flake-parts` + `import-tree` + `checks.nix`, Lenovo Legion OpenRGB, `btop` dual-GPU monitoring, and system-wide `EDITOR`/`VISUAL`.
 
 ---
 
 ## Quick Reference & Gotchas
 
-- **Keyboard RGB Hardware & CLI:** `048d:c615` (`ITE Device(8258)`, 1-zone Lenovo Spectrum via `openrgbPatched` / `openrgb.service` in `modules/features/hardware.nix`). Control manually with `openrgb` or `oxwm-rgb-sync {sync|off|brightness [0-100]}`.
-- **`btop` Dual-GPU Setup:** Installed in `modules/features/hardware.nix` as `pkgs.btop-cuda` (for `/run/opengl-driver/lib` ELF `DT_RUNPATH` → NVIDIA NVML) + `security.wrappers.btop` (`cap_perfmon+ep`, `root:wheel` → Intel `i915` + `power` PMU). Never switch the wrapper to `setuid` (breaks unprivileged `pkill -USR2 -x btop` in `theme-switch.sh`), and keep the `xdg.configFile.btop` out-of-store symlink in `modules/features/hardware.nix` HM.
-- **Obsidian (`1.15.1`) Electron Pin (`modules/features/core.nix` HM):** Keep `(obsidian.override { electron = electron_43; })` in `modules/features/core.nix` HM until upstream Obsidian or Nixpkgs fixes `main.js`'s `app://*/*` `onBeforeRequest` handler (`details.frame.origin` throws `TypeError` for Web Worker requests on Nixpkgs's default `electron_45`, hanging both vault indexing and internal PDF.js rendering). Upstream Obsidian `1.15.1` targets Electron `43.8.9`.
-- **Default Editor (`EDITOR`/`VISUAL = "nvim"` without `programs.neovim`):** Never enable NixOS's system-level `programs.neovim.enable = true` (it wraps `nvim` with `-u /nix/store/...-vimrc` and ignores `~/.config/nvim/init.lua`). System-wide `EDITOR` and `VISUAL` are set to `"nvim"` via `programs.nano.defaultEditor = false;` + `environment.variables` in `modules/features/core.nix` (mirrored in its HM `home.sessionVariables`), while the wrapped `nvim` binary itself is provided declaratively by `modules/features/shell.nix` (`pkgs.wrapNeovim`). Note that existing `oxwm`/`st` sessions spawned before `nrs` keep their inherited environment until a new login session or `export EDITOR=nvim VISUAL=nvim`.
-- **OLED HDR10 EDID Override (`EDO EF25QBA63.E`) & Umbriel Display Power:** The panel advertises `BT.2020/SMPTE ST 2084` solely in DisplayID 2.0 blocks (ignored by `i915` and `libdisplay-info 0.4.0`). `modules/features/boot.nix` builds a 512-byte `edp1-hdr-edid` firmware (`lib/firmware/edid/edp1-hdr.bin`) appending a CTA-861 Rev 3 block (`BT2020RGB` + HDR Static Metadata Type 1 PQ, `143`/`107`/`1` = 1107.1 / 507.6 / 0.000 cd/m²) loaded via `drm.edid_firmware=eDP-1:edid/edp1-hdr.bin`. `umbriel config set` requires **TOML-quoted string literals** (e.g. `'"off"'`, `'"2560x1600@60"'`); `umbriel-display-power <ac|battery|sync>` in `modules/features/power.nix` handles live AC/battery HDR (`auto`/`off`) and refresh rate (`165Hz`/`60Hz`) switching.
+- **Keyboard RGB Hardware & CLI:** `048d:c615` (`ITE Device(8258)`, 1-zone Lenovo Spectrum via `openrgbPatched` / `openrgb.service` in `modules/profiles/lenovo-legion-15iax11.nix`). Control manually with `openrgb` or `oxwm-rgb-sync {sync|off|brightness [0-100]}`.
+- **`btop` Dual-GPU Setup:** Installed in `modules/profiles/gpu-nvidia-prime.nix` as `pkgs.btop-cuda` + `security.wrappers.btop` (`cap_perfmon+ep`, `root:wheel`). Keep the per-file `xdg.configFile."btop/btop.conf"` out-of-store symlink in `modules/features/hardware.nix` HM (with `save_config_on_exit = False`, `shown_gpus = "nvidia amd intel"`) so Noctalia's `~/.config/btop/themes/noctalia.theme` stays outside Git.
+- **Obsidian (`modules/features/core.nix` HM):** Uses plain `pkgs.obsidian` (upstream Electron fix landed; old `electron_43` pin removed).
+- **Inverted Battery Service Stops:** Feature modules register battery-stopped services via `my.power.batteryStopSystemServices` / `my.power.batteryStopUserServices` (`modules/options.nix`), consumed by `battery-mode.service` in `modules/profiles/laptop.nix`.
+- **OLED HDR10 EDID Override (`EDO EF25QBA63.E`) & Umbriel Display Power:** `edp1-hdr-edid` lives in `modules/profiles/lenovo-legion-15iax11.nix`; `umbriel-display-power <ac|battery|sync>` lives in `modules/profiles/laptop.nix` and skips battery downgrade on desktop PCs with no ACPI `Mains` power supply.
 
 ---
 

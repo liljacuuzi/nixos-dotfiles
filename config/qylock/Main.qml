@@ -62,13 +62,14 @@ Rectangle {
         }
     }
 
-    // Background (active raw wallpaper from Matugen, fallback to bg.png)
+    // Background (active wallpaper from Noctalia/Matugen, blurred for macOS frosted glass)
     Image {
         id: bgImage
         anchors.fill: parent
         source: root.wallpaperSource
         fillMode: Image.PreserveAspectCrop
         asynchronous: false
+        visible: false
         onStatusChanged: {
             if (status === Image.Error && source !== "bg.png") {
                 source = "bg.png";
@@ -76,11 +77,18 @@ Rectangle {
         }
     }
 
-    // Subtle dark scrim so clock & cards stay legible on bright wallpapers
+    FastBlur {
+        anchors.fill: bgImage
+        source: bgImage
+        radius: 64
+        transparentBorder: false
+    }
+
+    // Frosted dark tint matching noctalia-greeter (blur=0.75, tint=0.35)
     Rectangle {
         anchors.fill: parent
         color: root.cScrim
-        opacity: 0.28
+        opacity: 0.35
     }
 
     readonly property real s: Screen.height / 768

@@ -65,7 +65,7 @@ button {
     background: {{ colors.surface_container.default.hex }} !important;
     color: {{ colors.on_surface.default.hex }} !important;
     border: 1px solid {{ colors.outline_variant.default.hex }} !important;
-    border-radius: 4px !important;
+    border-radius: 10px !important;
 }
 
 button:hover {

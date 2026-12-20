@@ -103,7 +103,7 @@ QPushButton, QComboBox {
     background-color: {{ colors.surface_container_high.default.hex }};
     color: {{ colors.on_surface.default.hex }};
     border: 1px solid {{ colors.outline_variant.default.hex }};
-    border-radius: 4px;
+    border-radius: 8px;
     padding: 4px 10px;
 }
 
@@ -143,7 +143,7 @@ QToolBar {
 QToolButton {
     background-color: transparent;
     color: {{ colors.on_surface.default.hex }};
-    border-radius: 3px;
+    border-radius: 8px;
     padding: 4px;
 }
 
@@ -163,8 +163,8 @@ QLineEdit {
     background-color: {{ colors.surface_container.default.hex }};
     color: {{ colors.on_surface.default.hex }};
     border: 1px solid {{ colors.outline_variant.default.hex }};
-    border-radius: 3px;
-    padding: 3px 6px;
+    border-radius: 8px;
+    padding: 4px 8px;
     selection-background-color: {{ colors.primary.default.hex }};
     selection-color: {{ colors.on_primary.default.hex }};
 }
@@ -181,8 +181,8 @@ QTabBar::tab {
     border-bottom: none;
     padding: 6px 14px;
     margin-right: 2px;
-    border-top-left-radius: 4px;
-    border-top-right-radius: 4px;
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
 }
 
 QTabBar::tab:selected {

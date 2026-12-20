@@ -70,7 +70,7 @@
 
         theme = {
           source = "wallpaper";
-          wallpaper_scheme = "faithful";
+          wallpaper_scheme = "m3-tonal-spot";
           mode = "dark";
           pure_black_dark = true;
           terminal_colors = "standard";
@@ -252,14 +252,16 @@
           blur = {
             enabled = true;
             optimized = true;
-            passes = 2;
-            radius = 3;
-            noise = 0.02;
-            brightness = 0.9;
-            contrast = 0.9;
-            saturation = 1.1;
+            passes = 4;
+            radius = 6;
+            noise = 0.015;
+            brightness = 0.92;
+            contrast = 0.92;
+            saturation = 1.25;
           };
         };
+
+        overview.background_blur = true;
 
         input = {
           keyboard.numlock_toggle = true;
@@ -268,6 +270,7 @@
 
         layout = {
           mode = "scrolling";
+          gap = 5;
           extent_presets = [ 0.333 0.5 0.667 ];
           scrolling.default_extent_fraction = 0.5;
         };
@@ -325,6 +328,7 @@
             blur = true;
             blur_ignore_alpha = 0.6;
             blur_optimized = false;
+            blur_popups = true;
           }
         ];
 

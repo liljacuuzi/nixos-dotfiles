@@ -17,6 +17,30 @@ REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 THEME_SWITCH="$SCRIPT_DIR/theme-switch.sh"
 THEME_RELOAD="$SCRIPT_DIR/theme-reload.sh"
 
+# The Nix-generated cli-templates.toml (single source: modules/features/noctalia.nix)
+# must be resolved against the real user environment before HOME is isolated.
+REAL_HOME="$HOME"
+REAL_XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$REAL_HOME/.config}"
+
+CLI_TOML_ATTR='nixosConfigurations.nixos-laptop.config.home-manager.users.smalldog.xdg.configFile."noctalia/cli-templates.toml".source'
+SOURCE_CLI_TOML=""
+# Realize the derivation first so the store path actually exists on disk.
+if built_out="$(nix build --no-link --print-out-paths "$REPO_DIR#$CLI_TOML_ATTR" 2>/dev/null)" && [ -n "$built_out" ]; then
+    if [ -d "$built_out" ]; then
+        SOURCE_CLI_TOML="$built_out/cli-templates.toml"
+    else
+        SOURCE_CLI_TOML="$built_out"
+    fi
+fi
+# Fallback: already built/switched generation on the real profile.
+if [ -z "$SOURCE_CLI_TOML" ] || [ ! -f "$SOURCE_CLI_TOML" ]; then
+    SOURCE_CLI_TOML="$REAL_XDG_CONFIG_HOME/noctalia/cli-templates.toml"
+fi
+if [ ! -f "$SOURCE_CLI_TOML" ]; then
+    echo "Error: Nix-generated cli-templates.toml not found; build or switch the flake first." >&2
+    exit 1
+fi
+
 TMP_HOME="$(mktemp -d)"
 trap 'rm -rf "$TMP_HOME"' EXIT
 
@@ -64,12 +88,11 @@ assert_file() {
 # ------------------------------------------------------------------------------
 mkdir -p "$XDG_STATE_HOME/noctalia" "$XDG_CACHE_HOME/matugen" "$TMP_HOME/bin"
 
-# Standalone CLI template config with hardcoded /home/smalldog paths rewritten
-# into the isolated TMP_HOME (production default stays clean).
-sed "s|/home/smalldog|$TMP_HOME|g" \
-    "$REPO_DIR/config/noctalia/cli-templates.toml" > "$TMP_HOME/cli-templates.toml"
-# Relative input_path values resolve from the config file's directory.
-ln -sfn "$REPO_DIR/config/noctalia/templates" "$TMP_HOME/templates"
+# Nix-generated CLI template config with /home/smalldog paths rewritten into
+# the isolated TMP_HOME (production default stays clean).
+sed "s|/home/smalldog|$TMP_HOME|g" "$SOURCE_CLI_TOML" > "$TMP_HOME/cli-templates.toml"
+# Absolute input_path values point at <home>/nixos-dotfiles/config/noctalia/templates/...
+ln -sfn "$REPO_DIR" "$TMP_HOME/nixos-dotfiles"
 export CLI_TEMPLATES_TOML="$TMP_HOME/cli-templates.toml"
 
 # Stubs for X11-only commands: log every invocation so tests can assert
@@ -202,12 +225,19 @@ else
     echo "FAIL [s1_homepage_wallpaper_matches]: homepage-wallpaper does not match WALLPAPER_A" >&2
     FAIL=$((FAIL + 1))
 fi
-if grep -q 'firefox-homepage.html' "$REPO_DIR/modules/features/noctalia.nix" && grep -q 'firefox-homepage.html' "$REPO_DIR/config/noctalia/cli-templates.toml"; then
-    PASS=$((PASS + 1))
-else
-    echo "FAIL [s1_firefox_homepage_parity]: template missing in noctalia.nix or cli-templates.toml" >&2
-    FAIL=$((FAIL + 1))
-fi
+# foot-noctalia.ini is rendered and agrees with colors.Xresources on the
+# surface background and primary cursor hue (light pass: .default == .light).
+assert_file "$CACHE/foot-noctalia.ini" "s1_rendered_foot"
+xr_bg="$(sed -n 's/^\*\.background:[[:space:]]*#//p' "$CACHE/colors.Xresources" | head -n1)"
+foot_bg="$(awk '/^\[colors-light\]/{f=1;next} /^\[/{f=0} f && /^background=/{sub(/^background=/,"");print;exit}' "$CACHE/foot-noctalia.ini")"
+assert_eq "$xr_bg" "$foot_bg" "s1_foot_bg_matches_xresources"
+xr_primary="$(sed -n 's/^st\.cursorColor:[[:space:]]*#//p' "$CACHE/colors.Xresources" | head -n1)"
+foot_primary="$(awk '/^\[colors-light\]/{f=1;next} /^\[/{f=0} f && /^cursor=/{sub(/^cursor=[^ ]+ +/,"");print;exit}' "$CACHE/foot-noctalia.ini")"
+assert_eq "$xr_primary" "$foot_primary" "s1_foot_primary_matches_xresources"
+
+# Light-mode Firefox renders carry the light theme marker end to end.
+assert_contains 'data-theme="light"' "$(cat "$CACHE/firefox-homepage.html" 2>/dev/null)" "s1_firefox_homepage_light"
+assert_contains "--matugen-color-scheme: light;" "$(cat "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" 2>/dev/null)" "s1_firefox_css_light"
 assert_file "$CACHE/tmux-colors.conf" "s1_rendered_tmux"
 assert_file "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" "s1_rendered_firefox"
 assert_file "$TMP_HOME/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css" "s1_rendered_obsidian"
@@ -284,6 +314,10 @@ assert_contains "padding = 4" "$s" "s2_preserved_padding"
 assert_contains "gtk-contained-dark.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s2_gtk_base_dark"
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s2_gtk3_prefer_dark_1"
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s2_gtk4_prefer_dark_1"
+
+# Dark-mode Firefox renders carry the dark theme marker end to end.
+assert_contains 'data-theme="dark"' "$(cat "$CACHE/firefox-homepage.html" 2>/dev/null)" "s2_firefox_homepage_dark"
+assert_contains "--matugen-color-scheme: dark;" "$(cat "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" 2>/dev/null)" "s2_firefox_css_dark"
 
 # Dark render pass leaves no unresolved tokens either
 leftover="$(grep -rlI '{{' "$CACHE" 2>/dev/null || true)"

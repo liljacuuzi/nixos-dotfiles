@@ -48,7 +48,121 @@
     };
   };
 
-  flake.modules.homeManager.noctalia = { ... }: {
+  flake.modules.homeManager.noctalia = { config, pkgs, ... }:
+    let
+      dotfilesDir = "${config.home.homeDirectory}/nixos-dotfiles";
+      templatesDir = "${dotfilesDir}/config/noctalia/templates";
+
+      # Blended semantic ANSI hues for terminal & shell programs. Single source
+      # for theme.templates.custom_colors (Noctalia GUI) and the generated
+      # ~/.config/noctalia/cli-templates.toml ([config.custom_colors], CLI).
+      customColors = {
+        red = { color = "#e06c75"; blend = true; };
+        green = { color = "#98c379"; blend = true; };
+        yellow = { color = "#e5c07b"; blend = true; };
+        blue = { color = "#61afef"; blend = true; };
+        magenta = { color = "#c678dd"; blend = true; };
+        cyan = { color = "#56b6c2"; blend = true; };
+      };
+
+      # All 22 user templates rendered by both the Noctalia GUI engine and the
+      # `noctalia theme -c` CLI (via the generated cli-templates.toml).
+      userTemplates = {
+        # Regular Material You templates: Shell & Terminal Programs
+        xresources = {
+          input_path = "${templatesDir}/colors.Xresources";
+          output_path = "~/.cache/matugen/colors.Xresources";
+        };
+        sequences = {
+          input_path = "${templatesDir}/sequences";
+          output_path = "~/.cache/matugen/sequences";
+        };
+        foot = {
+          input_path = "${templatesDir}/foot-noctalia.ini";
+          output_path = "~/.cache/matugen/foot-noctalia.ini";
+        };
+        neovim = {
+          input_path = "${templatesDir}/nvim-colors.json";
+          output_path = "~/.cache/matugen/nvim-colors.json";
+        };
+        neovim_term = {
+          input_path = "${templatesDir}/colors-nvim-term.lua";
+          output_path = "~/.cache/matugen/colors-nvim-term.lua";
+        };
+        yazi = {
+          input_path = "${templatesDir}/yazi-theme.toml";
+          output_path = "~/.cache/matugen/yazi-theme.toml";
+        };
+        fzf = {
+          input_path = "${templatesDir}/fzf-colors.sh";
+          output_path = "~/.cache/matugen/fzf-colors.sh";
+        };
+        bat = {
+          input_path = "${templatesDir}/matugen-bat.tmTheme";
+          output_path = "~/.cache/matugen/bat.tmTheme";
+        };
+        tmux = {
+          input_path = "${templatesDir}/tmux-colors.conf";
+          output_path = "~/.cache/matugen/tmux-colors.conf";
+        };
+        qylock = {
+          input_path = "${templatesDir}/qylock-colors.json";
+          output_path = "~/.cache/matugen/qylock-colors.json";
+        };
+
+        # SilentSDDM, dunst, rofi, oxwm, Firefox, Obsidian, Anki,
+        # PCManFM-Qt, Steam Millennium, Chrome policy
+        sddm = {
+          input_path = "${templatesDir}/silent.conf";
+          output_path = "~/.cache/matugen/silent.conf";
+        };
+        dunst = {
+          input_path = "${templatesDir}/dunstrc";
+          output_path = "~/.cache/matugen/dunstrc";
+        };
+        rofi = {
+          input_path = "${templatesDir}/rofi-colors.rasi";
+          output_path = "~/.cache/matugen/rofi-colors.rasi";
+        };
+        oxwm = {
+          input_path = "${templatesDir}/colors.lua";
+          output_path = "~/.cache/matugen/colors.lua";
+        };
+        firefox = {
+          input_path = "${templatesDir}/firefox_websites.css";
+          output_path = "~/.config/matugen/generated/firefox_websites.css";
+        };
+        firefox_homepage = {
+          input_path = "${templatesDir}/firefox-homepage.html";
+          output_path = "~/.cache/matugen/firefox-homepage.html";
+        };
+        Obsidian = {
+          input_path = "${templatesDir}/obsidian-minimal-matugen-colors.css";
+          output_path = "${config.home.homeDirectory}/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css";
+        };
+        anki_qt = {
+          input_path = "${templatesDir}/anki-qt.qss";
+          output_path = "~/.cache/matugen/anki-qt.qss";
+        };
+        anki_webview = {
+          input_path = "${templatesDir}/anki-webview.css";
+          output_path = "~/.cache/matugen/anki-webview.css";
+        };
+        pcmanfm_qt = {
+          input_path = "${templatesDir}/pcmanfm-qt.qss";
+          output_path = "~/.cache/matugen/pcmanfm-qt.qss";
+        };
+        steam_millennium = {
+          input_path = "${templatesDir}/steam-millennium.css";
+          output_path = "~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css";
+        };
+        chrome = {
+          input_path = "${templatesDir}/chrome-policy.json";
+          output_path = "~/.cache/matugen/chrome-policy.json";
+        };
+      };
+    in
+    {
     imports = [
       inputs.umbriel.homeModules.default
       inputs.noctalia.homeModules.default
@@ -174,7 +288,7 @@
 
         # Wallpaper-driven theming: Noctalia's native palette engine replaces matugen
         wallpaper = {
-          directory = "/home/smalldog/nixos-dotfiles/walls";
+          directory = "${dotfilesDir}/walls";
           automation.recursive = true;
         };
 
@@ -193,120 +307,19 @@
             # templates below (neovim/obsidian/fzf/yazi stay user-owned).
             community_ids = [ "antigravity" "opencode" ];
 
-            # Blended semantic ANSI hues for terminal & shell programs
-            # (mirrors [config.custom_colors] in config/noctalia/cli-templates.toml)
-            custom_colors = {
-              red = { color = "#e06c75"; blend = true; };
-              green = { color = "#98c379"; blend = true; };
-              yellow = { color = "#e5c07b"; blend = true; };
-              blue = { color = "#61afef"; blend = true; };
-              magenta = { color = "#c678dd"; blend = true; };
-              cyan = { color = "#56b6c2"; blend = true; };
-            };
-
-            # Mirrors all 20 templates from config/noctalia/cli-templates.toml
-            user = {
-              # Regular Material You templates: Shell & Terminal Programs
-              xresources = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/colors.Xresources";
-                output_path = "~/.cache/matugen/colors.Xresources";
-              };
-              sequences = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/sequences";
-                output_path = "~/.cache/matugen/sequences";
-              };
-              foot = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/foot-noctalia.ini";
-                output_path = "~/.cache/matugen/foot-noctalia.ini";
-              };
-              neovim = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/nvim-colors.json";
-                output_path = "~/.cache/matugen/nvim-colors.json";
-              };
-              neovim_term = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/colors-nvim-term.lua";
-                output_path = "~/.cache/matugen/colors-nvim-term.lua";
-              };
-              yazi = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/yazi-theme.toml";
-                output_path = "~/.cache/matugen/yazi-theme.toml";
-              };
-              fzf = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/fzf-colors.sh";
-                output_path = "~/.cache/matugen/fzf-colors.sh";
-              };
-              bat = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/matugen-bat.tmTheme";
-                output_path = "~/.cache/matugen/bat.tmTheme";
-              };
-              tmux = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/tmux-colors.conf";
-                output_path = "~/.cache/matugen/tmux-colors.conf";
-              };
-              qylock = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/qylock-colors.json";
-                output_path = "~/.cache/matugen/qylock-colors.json";
-              };
-
-              # SilentSDDM, dunst, rofi, oxwm, Firefox, Obsidian, Anki,
-              # PCManFM-Qt, Steam Millennium, Chrome policy
-              sddm = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/silent.conf";
-                output_path = "~/.cache/matugen/silent.conf";
-              };
-              dunst = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/dunstrc";
-                output_path = "~/.cache/matugen/dunstrc";
-              };
-              rofi = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/rofi-colors.rasi";
-                output_path = "~/.cache/matugen/rofi-colors.rasi";
-              };
-              oxwm = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/colors.lua";
-                output_path = "~/.cache/matugen/colors.lua";
-              };
-              firefox = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/firefox_websites.css";
-                output_path = "~/.config/matugen/generated/firefox_websites.css";
-              };
-              firefox_homepage = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/firefox-homepage.html";
-                output_path = "~/.cache/matugen/firefox-homepage.html";
-              };
-              Obsidian = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/obsidian-minimal-matugen-colors.css";
-                output_path = "/home/smalldog/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css";
-              };
-              anki_qt = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/anki-qt.qss";
-                output_path = "~/.cache/matugen/anki-qt.qss";
-              };
-              anki_webview = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/anki-webview.css";
-                output_path = "~/.cache/matugen/anki-webview.css";
-              };
-              pcmanfm_qt = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/pcmanfm-qt.qss";
-                output_path = "~/.cache/matugen/pcmanfm-qt.qss";
-              };
-              steam_millennium = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/steam-millennium.css";
-                output_path = "~/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css";
-              };
-              chrome = {
-                input_path = "/home/smalldog/nixos-dotfiles/config/noctalia/templates/chrome-policy.json";
-                output_path = "~/.cache/matugen/chrome-policy.json";
-              };
-            };
+            # Single-source template registry (let-bound above); the same values
+            # are exported to ~/.config/noctalia/cli-templates.toml for
+            # `noctalia theme -c` CLI runs (scripts/theme-switch.sh).
+            custom_colors = customColors;
+            user = userTemplates;
           };
         };
 
         # Live reload bridge across Noctalia, oxwm, and X11/Wayland apps (Task 5)
         hooks = {
-          wallpaper_changed = "/home/smalldog/nixos-dotfiles/scripts/theme-reload.sh";
-          colors_changed = "/home/smalldog/nixos-dotfiles/scripts/theme-reload.sh";
-          theme_mode_changed = "/home/smalldog/nixos-dotfiles/scripts/theme-reload.sh";
+          wallpaper_changed = "${dotfilesDir}/scripts/theme-reload.sh";
+          colors_changed = "${dotfilesDir}/scripts/theme-reload.sh";
+          theme_mode_changed = "${dotfilesDir}/scripts/theme-reload.sh";
         };
 
         brightness = {
@@ -563,6 +576,15 @@
         };
       };
     };
+
+    # Nix-generated CLI template registry consumed by scripts/theme-switch.sh
+    # (`noctalia theme -c ~/.config/noctalia/cli-templates.toml`). Single source:
+    # the let-bound customColors/userTemplates above.
+    xdg.configFile."noctalia/cli-templates.toml".source =
+      (pkgs.formats.toml { }).generate "cli-templates.toml" {
+        config.custom_colors = customColors;
+        templates = userTemplates;
+      };
 
     # Luciole is the default file manager strictly inside Umbriel:
     # Umbriel reads ~/.config/umbriel-mimeapps.list when XDG_CURRENT_DESKTOP=umbriel,

@@ -102,7 +102,7 @@
 }
 
 #navigator-toolbox {
-  border-bottom: 1px solid var(--m3-outline-variant) !important;
+  border-bottom: none !important;
   background-color: var(--m3-bg) !important;
 }
 
@@ -199,7 +199,7 @@ toolbarbutton.bookmark-item:hover {
 #urlbar-background {
   border-radius: var(--m3-radius-pill) !important;
   background-color: var(--m3-surface-container) !important;
-  border: 1px solid var(--m3-outline-variant) !important;
+  border: 2px solid transparent !important;
   box-shadow: none !important;
   transition: background-color 140ms ease, border-color 140ms ease, border-radius 140ms ease !important;
 }
@@ -402,22 +402,57 @@ toolbarseparator {
 
 findbar {
   background-color: var(--m3-surface) !important;
-  border-top: 1px solid var(--m3-outline-variant) !important;
+  border-top: none !important;
   padding-block: 4px !important;
 }
 
 .findbar-textbox {
   border-radius: var(--m3-radius-pill) !important;
   background-color: var(--m3-surface-container) !important;
-  border: 1px solid var(--m3-outline-variant) !important;
+  border: 2px solid transparent !important;
   padding-inline: 12px !important;
+  transition: border-color 140ms ease, background-color 140ms ease !important;
 }
 
 .findbar-textbox:focus {
   border-color: var(--m3-primary) !important;
 }
 
+/* Findbar action buttons — M3 tonal pills */
+.findbar-find-previous,
+.findbar-find-next,
+.findbar-closebutton {
+  border-radius: var(--m3-radius-pill) !important;
+  border: none !important;
+  box-shadow: none !important;
+  transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+.findbar-find-previous:hover,
+.findbar-find-next:hover,
+.findbar-closebutton:hover {
+  background-color: var(--m3-surface-container-high) !important;
+}
+
 #sidebar-box {
   background-color: var(--m3-surface) !important;
-  border-inline-end: 1px solid var(--m3-outline-variant) !important;
+  border-inline-end: none !important;
+}
+
+/* Sidebar header — borderless tonal surface with pill controls */
+#sidebar-header {
+  border-bottom: none !important;
+  background-color: var(--m3-surface) !important;
+}
+
+#sidebar-switcher-target,
+#sidebar-close {
+  border-radius: var(--m3-radius-pill) !important;
+  border: none !important;
+  transition: background-color 120ms ease !important;
+}
+
+#sidebar-switcher-target:hover,
+#sidebar-close:hover {
+  background-color: var(--m3-surface-container-high) !important;
 }

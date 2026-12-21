@@ -2,6 +2,9 @@
  * Obsidian Minimal/Default Matugen Theme Snippet (Material You)
  * Adapted from Simorg2002/obsidian-matugen-template for Matugen v4.2.0
  * Generated into <Vault>/.obsidian/snippets/matugen-colors.css
+ *
+ * Strict solid-opaque M3 tonal elevation: every surface is a pure hex token,
+ * separated by tonal steps instead of hairline borders.
  */
 
 .theme-dark {
@@ -16,10 +19,55 @@
 
     --background-primary: {{colors.surface.dark.hex}}; /* editor and right ribbon */
     --background-secondary: {{colors.surface_dim.dark.hex}}; /* left ribbon */
+    --background-primary-alt: {{colors.surface_container_low.dark.hex}};
+    --background-secondary-alt: {{colors.surface_container.dark.hex}};
     --background-modifier-hover: {{colors.secondary_container.dark.hex}};
     --background-modifier-active-hover: {{colors.secondary.dark.hex}};
     --background-modifier-message: {{colors.surface_dim.dark.hex}};
-    --background-modifier-form-field: {{colors.primary_container.dark.hex}};
+    --background-modifier-border: {{colors.outline_variant.dark.hex}};
+    --background-modifier-border-hover: {{colors.outline.dark.hex}};
+    --background-modifier-border-focus: {{colors.primary.dark.hex}};
+    --background-modifier-form-field: {{colors.surface_container_highest.dark.hex}};
+    --background-modifier-form-field-highlighted: {{colors.surface_container_highest.dark.hex}};
+
+    --interactive-normal: {{colors.surface_container_high.dark.hex}};
+    --interactive-hover: {{colors.surface_container_highest.dark.hex}};
+    --interactive-accent: {{colors.primary.dark.hex}};
+    --interactive-accent-hover: {{colors.primary_container.dark.hex}};
+    --text-on-accent: {{colors.on_primary.dark.hex}};
+
+    --text-accent: {{colors.primary.dark.hex}};
+    --text-accent-hover: {{colors.tertiary.dark.hex}};
+    --text-error: {{colors.error.dark.hex}};
+
+    --modal-background: {{colors.surface_container_high.dark.hex}};
+    --modal-border-color: {{colors.outline_variant.dark.hex}};
+
+    --code-normal: {{colors.on_surface.dark.hex}};
+    --code-background: {{colors.surface_container_low.dark.hex}};
+    --code-comment: {{colors.on_surface_variant.dark.hex}};
+
+    --link-color: {{colors.primary.dark.hex}};
+    --link-color-hover: {{colors.tertiary.dark.hex}};
+
+    --tag-background: {{colors.secondary_container.dark.hex}};
+    --tag-color: {{colors.on_secondary_container.dark.hex}};
+    --tag-background-hover: {{colors.primary_container.dark.hex}};
+    --tag-color-hover: {{colors.on_primary_container.dark.hex}};
+
+    /* M3 tonal elevation tokens — 100% solid opaque */
+    --m3-surface-container-low: {{colors.surface_container_low.dark.hex}};
+    --m3-surface-container: {{colors.surface_container.dark.hex}};
+    --m3-surface-container-high: {{colors.surface_container_high.dark.hex}};
+    --m3-surface-container-highest: {{colors.surface_container_highest.dark.hex}};
+    --m3-primary: {{colors.primary.dark.hex}};
+    --m3-on-primary: {{colors.on_primary.dark.hex}};
+    --m3-primary-container: {{colors.primary_container.dark.hex}};
+    --m3-on-primary-container: {{colors.on_primary_container.dark.hex}};
+    --m3-outline: {{colors.outline.dark.hex}};
+    --m3-outline-variant: {{colors.outline_variant.dark.hex}};
+    --m3-on-surface: {{colors.on_surface.dark.hex}};
+    --m3-on-surface-variant: {{colors.on_surface_variant.dark.hex}};
 
     --ribbon-background: {{colors.surface.dark.hex}};
     --divider-color: {{colors.secondary_container.dark.hex}};
@@ -74,10 +122,55 @@
 
     --background-primary: {{colors.surface.light.hex}}; /* editor and right ribbon */
     --background-secondary: {{colors.surface_dim.light.hex}}; /* left ribbon */
+    --background-primary-alt: {{colors.surface_container_low.light.hex}};
+    --background-secondary-alt: {{colors.surface_container.light.hex}};
     --background-modifier-hover: {{colors.secondary_container.light.hex}};
     --background-modifier-active-hover: {{colors.secondary.light.hex}};
     --background-modifier-message: {{colors.surface_dim.light.hex}};
-    --background-modifier-form-field: {{colors.primary_container.light.hex}};
+    --background-modifier-border: {{colors.outline_variant.light.hex}};
+    --background-modifier-border-hover: {{colors.outline.light.hex}};
+    --background-modifier-border-focus: {{colors.primary.light.hex}};
+    --background-modifier-form-field: {{colors.surface_container_highest.light.hex}};
+    --background-modifier-form-field-highlighted: {{colors.surface_container_highest.light.hex}};
+
+    --interactive-normal: {{colors.surface_container_high.light.hex}};
+    --interactive-hover: {{colors.surface_container_highest.light.hex}};
+    --interactive-accent: {{colors.primary.light.hex}};
+    --interactive-accent-hover: {{colors.primary_container.light.hex}};
+    --text-on-accent: {{colors.on_primary.light.hex}};
+
+    --text-accent: {{colors.primary.light.hex}};
+    --text-accent-hover: {{colors.tertiary.light.hex}};
+    --text-error: {{colors.error.light.hex}};
+
+    --modal-background: {{colors.surface_container_high.light.hex}};
+    --modal-border-color: {{colors.outline_variant.light.hex}};
+
+    --code-normal: {{colors.on_surface.light.hex}};
+    --code-background: {{colors.surface_container_low.light.hex}};
+    --code-comment: {{colors.on_surface_variant.light.hex}};
+
+    --link-color: {{colors.primary.light.hex}};
+    --link-color-hover: {{colors.tertiary.light.hex}};
+
+    --tag-background: {{colors.secondary_container.light.hex}};
+    --tag-color: {{colors.on_secondary_container.light.hex}};
+    --tag-background-hover: {{colors.primary_container.light.hex}};
+    --tag-color-hover: {{colors.on_primary_container.light.hex}};
+
+    /* M3 tonal elevation tokens — 100% solid opaque */
+    --m3-surface-container-low: {{colors.surface_container_low.light.hex}};
+    --m3-surface-container: {{colors.surface_container.light.hex}};
+    --m3-surface-container-high: {{colors.surface_container_high.light.hex}};
+    --m3-surface-container-highest: {{colors.surface_container_highest.light.hex}};
+    --m3-primary: {{colors.primary.light.hex}};
+    --m3-on-primary: {{colors.on_primary.light.hex}};
+    --m3-primary-container: {{colors.primary_container.light.hex}};
+    --m3-on-primary-container: {{colors.on_primary_container.light.hex}};
+    --m3-outline: {{colors.outline.light.hex}};
+    --m3-outline-variant: {{colors.outline_variant.light.hex}};
+    --m3-on-surface: {{colors.on_surface.light.hex}};
+    --m3-on-surface-variant: {{colors.on_surface_variant.light.hex}};
 
     --ribbon-background: {{colors.surface.light.hex}};
     --divider-color: {{colors.secondary_container.light.hex}};
@@ -119,4 +212,209 @@
 
 .theme-light .workspace-tab-header-container {
     background: {{colors.surface.light.hex}};
+}
+
+/* ============================================================================
+ * Strict solid-opaque M3 component geometry (dark & light stay synced via the
+ * --m3-* custom properties defined per theme above)
+ * ========================================================================== */
+
+/* Buttons — M3 filled pills */
+button,
+.mod-cta {
+    border-radius: 9999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+button {
+    background-color: var(--m3-surface-container-high);
+    color: var(--m3-on-surface);
+}
+
+button:hover {
+    background-color: var(--m3-surface-container-highest);
+}
+
+.mod-cta {
+    background-color: var(--m3-primary);
+    color: var(--m3-on-primary);
+}
+
+.mod-cta:hover {
+    background-color: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+}
+
+/* Icon buttons — tonal pill hover, no resting border */
+.clickable-icon {
+    border-radius: 9999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    transition: background-color 120ms ease !important;
+}
+
+.clickable-icon:hover {
+    background-color: var(--m3-surface-container-high);
+}
+
+/* Text & search inputs — tonal pills, transparent resting border, primary focus ring */
+input[type="text"],
+input[type="search"] {
+    border-radius: 9999px !important;
+    border: 2px solid transparent !important;
+    background-color: var(--m3-surface-container-highest);
+    color: var(--m3-on-surface);
+    box-shadow: none !important;
+    transition: border-color 120ms ease, background-color 120ms ease !important;
+}
+
+input[type="text"]:focus,
+input[type="search"]:focus {
+    border: 2px solid var(--m3-primary) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+textarea {
+    border-radius: 12px !important;
+    border: 2px solid transparent !important;
+    background-color: var(--m3-surface-container-highest);
+    color: var(--m3-on-surface);
+    box-shadow: none !important;
+    transition: border-color 120ms ease, background-color 120ms ease !important;
+}
+
+textarea:focus {
+    border: 2px solid var(--m3-primary) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+/* Tags — tonal pills */
+.tag,
+a.tag {
+    border-radius: 9999px !important;
+    border: none !important;
+    background-color: var(--tag-background);
+    color: var(--tag-color);
+    transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+.tag:hover,
+a.tag:hover {
+    background-color: var(--tag-background-hover);
+    color: var(--tag-color-hover);
+}
+
+/* Toggle switches — chunky M3 pill track + circular thumb */
+.checkbox-container {
+    border-radius: 9999px !important;
+    border: 2px solid var(--m3-outline);
+    background-color: var(--m3-surface-container-highest);
+    transition: background-color 120ms ease, border-color 120ms ease !important;
+}
+
+.checkbox-container::after {
+    border-radius: 9999px !important;
+    background-color: var(--m3-outline);
+    transition: background-color 120ms ease !important;
+}
+
+.checkbox-container.is-enabled {
+    border-color: var(--m3-primary);
+    background-color: var(--m3-primary);
+}
+
+.checkbox-container.is-enabled::after {
+    background-color: var(--m3-on-primary);
+}
+
+/* Sidebar nav items — tonal pills with primary-container active state */
+.nav-file-title,
+.nav-folder-title,
+.tree-item-self {
+    border-radius: 9999px !important;
+    transition: background-color 120ms ease, color 120ms ease !important;
+}
+
+.nav-file-title.is-active,
+.nav-folder-title.is-active,
+.tree-item-self.is-active,
+.tree-item-self.is-selected {
+    background-color: var(--m3-primary-container);
+    color: var(--m3-on-primary-container);
+}
+
+/* Workspace tabs — rounded tonal cards with primary-container active pill */
+.workspace-tab-header {
+    border-radius: 14px !important;
+    transition: background-color 120ms ease !important;
+}
+
+.workspace-tab-header.is-active {
+    background-color: var(--m3-primary-container);
+}
+
+.workspace-tab-header.is-active .workspace-tab-header-inner-title {
+    color: var(--m3-on-primary-container);
+}
+
+/* Modals — elevated tonal cards */
+.modal {
+    border-radius: 24px !important;
+    background-color: var(--modal-background);
+    border: 1px solid var(--modal-border-color);
+}
+
+/* Context menus, popovers & suggestion lists — elevated tonal cards */
+.menu,
+.popover,
+.suggestion-container {
+    border-radius: 16px !important;
+    background-color: var(--m3-surface-container-high);
+    border: 1px solid var(--m3-outline-variant);
+}
+
+.menu-item,
+.suggestion-item {
+    border-radius: 10px !important;
+    transition: background-color 120ms ease !important;
+}
+
+.menu-item:hover,
+.menu-item.is-selected,
+.suggestion-item:hover,
+.suggestion-item.is-selected {
+    background-color: var(--m3-surface-container-highest);
+}
+
+/* Callouts & code blocks — borderless tonal surfaces */
+.callout {
+    border-radius: 16px !important;
+    border: none !important;
+    background-color: var(--m3-surface-container-low);
+}
+
+pre,
+.markdown-rendered pre {
+    border-radius: 16px !important;
+    border: none !important;
+    background-color: var(--m3-surface-container);
+}
+
+/* Thin pill scrollbars */
+::-webkit-scrollbar {
+    width: 6px !important;
+    height: 6px !important;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+
+::-webkit-scrollbar-thumb {
+    border-radius: 9999px !important;
+    background-color: var(--m3-outline-variant) !important;
 }

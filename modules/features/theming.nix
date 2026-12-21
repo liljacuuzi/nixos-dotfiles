@@ -131,6 +131,9 @@
           icon_theme = "Papirus-Dark";
           standard_dialogs = "gtk3";
         };
+        Interface = {
+          stylesheets = "${config.home.homeDirectory}/.cache/matugen/qt-m3.qss";
+        };
         Fonts = {
           general = "\"Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
           fixed = "\"JetBrainsMono Nerd Font,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
@@ -143,6 +146,9 @@
           color_scheme_path = "${config.home.homeDirectory}/.config/qt6ct/colors/noctalia.conf";
           icon_theme = "Papirus-Dark";
           standard_dialogs = "gtk3";
+        };
+        Interface = {
+          stylesheets = "${config.home.homeDirectory}/.cache/matugen/qt-m3.qss";
         };
         Fonts = {
           general = "\"Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,1\"";
@@ -167,9 +173,11 @@
     xdg.dataFile."themes/matugen-a/gtk-3.0/gtk.css".text = ''
       @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk-base.css");
       @import url("file://${config.home.homeDirectory}/.config/gtk-3.0/noctalia.css");
+      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk3-m3.css");
     '';
     xdg.dataFile."themes/matugen-a/gtk-4.0/gtk.css".text = ''
       @import url("file://${config.home.homeDirectory}/.config/gtk-4.0/noctalia.css");
+      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk4-m3.css");
     '';
     xdg.dataFile."themes/matugen-a/index.theme".text = ''
       [Desktop Entry]
@@ -186,9 +194,11 @@
     xdg.dataFile."themes/matugen-b/gtk-3.0/gtk.css".text = ''
       @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk-base.css");
       @import url("file://${config.home.homeDirectory}/.config/gtk-3.0/noctalia.css");
+      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk3-m3.css");
     '';
     xdg.dataFile."themes/matugen-b/gtk-4.0/gtk.css".text = ''
       @import url("file://${config.home.homeDirectory}/.config/gtk-4.0/noctalia.css");
+      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk4-m3.css");
     '';
     xdg.dataFile."themes/matugen-b/index.theme".text = ''
       [Desktop Entry]
@@ -217,9 +227,25 @@
     xdg.configFile = {
       pcmanfm-qt.source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/pcmanfm-qt";
       dusky_sites.source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/dusky_sites";
-      # Only bookmarks is repo-owned; Noctalia manages noctalia.css, gtk.css and
-      # settings.ini inside the real ~/.config/gtk-3.0 and ~/.config/gtk-4.0 dirs,
-      # so no whole-directory symlinks (they would trap runtime writes in the store).
+      # noctalia.css and settings.ini stay Noctalia-managed inside the real
+      # ~/.config/gtk-3.0 and ~/.config/gtk-4.0 dirs (never symlink the whole
+      # dirs — runtime writes would be trapped in the store). gtk.css is
+      # managed per-file by Home Manager with force = true; Noctalia's
+      # gtk/apply.sh treats it as a no-op and leaves it untouched.
+      "gtk-3.0/gtk.css" = {
+        force = true;
+        text = ''
+          @import url("noctalia.css");
+          @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk3-m3.css");
+        '';
+      };
+      "gtk-4.0/gtk.css" = {
+        force = true;
+        text = ''
+          @import url("noctalia.css");
+          @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk4-m3.css");
+        '';
+      };
       "gtk-3.0/bookmarks".source = config.lib.file.mkOutOfStoreSymlink "${dotfiles}/gtk-3.0/bookmarks";
     };
   };

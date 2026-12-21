@@ -240,11 +240,32 @@ assert_contains 'data-theme="light"' "$(cat "$CACHE/firefox-homepage.html" 2>/de
 assert_contains "--matugen-color-scheme: light;" "$(cat "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" 2>/dev/null)" "s1_firefox_css_light"
 assert_file "$CACHE/tmux-colors.conf" "s1_rendered_tmux"
 assert_file "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" "s1_rendered_firefox"
-assert_file "$TMP_HOME/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css" "s1_rendered_obsidian"
+OBSIDIAN_SNIPPET="$TMP_HOME/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css"
+assert_file "$OBSIDIAN_SNIPPET" "s1_rendered_obsidian"
 assert_file "$TMP_HOME/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css" "s1_rendered_steam"
 
+# Material You (M3) templates all render non-empty in the light pass.
+assert_file "$CACHE/gtk3-m3.css" "s1_rendered_gtk3_m3"
+assert_file "$CACHE/gtk4-m3.css" "s1_rendered_gtk4_m3"
+assert_file "$CACHE/qt-m3.qss" "s1_rendered_qt_m3"
+assert_file "$CACHE/pcmanfm-qt.qss" "s1_rendered_pcmanfm_qt"
+assert_file "$CACHE/anki-qt.qss" "s1_rendered_anki_qt"
+assert_file "$CACHE/anki-webview.css" "s1_rendered_anki_webview"
+assert_file "$CACHE/dunstrc" "s1_rendered_dunstrc"
+
+# M3 shape markers: pill radii for GTK/Anki-web/Obsidian, 16px Qt radii,
+# and dunstrc's rounded notifications.
+assert_contains "9999px" "$(cat "$CACHE/gtk3-m3.css" 2>/dev/null)" "s1_m3_pill_radius_gtk3"
+assert_contains "9999px" "$(cat "$CACHE/gtk4-m3.css" 2>/dev/null)" "s1_m3_pill_radius_gtk4"
+assert_contains "9999px" "$(cat "$CACHE/anki-webview.css" 2>/dev/null)" "s1_m3_pill_radius_anki_webview"
+assert_contains "9999px" "$(cat "$OBSIDIAN_SNIPPET" 2>/dev/null)" "s1_m3_pill_radius_obsidian"
+assert_contains "border-radius: 16px" "$(cat "$CACHE/qt-m3.qss" 2>/dev/null)" "s1_m3_radius_16px_qt"
+assert_contains "border-radius: 16px" "$(cat "$CACHE/pcmanfm-qt.qss" 2>/dev/null)" "s1_m3_radius_16px_pcmanfm"
+assert_contains "border-radius: 16px" "$(cat "$CACHE/anki-qt.qss" 2>/dev/null)" "s1_m3_radius_16px_anki_qt"
+assert_contains "corner_radius = 20" "$(cat "$CACHE/dunstrc" 2>/dev/null)" "s1_m3_dunstrc_corner_radius"
+
 # No unresolved Noctalia template tokens left behind (Review Focus #4)
-leftover="$(grep -rlI '{{' "$CACHE" "$XDG_CONFIG_HOME/matugen" 2>/dev/null || true)"
+leftover="$(grep -rlI '{{' "$CACHE" "$XDG_CONFIG_HOME/matugen" "$OBSIDIAN_SNIPPET" 2>/dev/null || true)"
 assert_eq "" "$leftover" "s1_no_unresolved_tokens"
 
 # settings.toml patched with wallpaper.default/last/monitors + theme keys
@@ -293,6 +314,11 @@ assert_contains "gtk-contained.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s1_gtk3_prefer_dark_0"
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s1_gtk4_prefer_dark_0"
 
+# Snapshot the light-mode M3 renders so Scenario 2 can prove the dark pass
+# actually re-rendered different output (dynamic matugen colors).
+cp "$CACHE/gtk3-m3.css" "$TMP_HOME/gtk3-m3.light.css"
+cp "$CACHE/qt-m3.qss" "$TMP_HOME/qt-m3.light.qss"
+
 # ==============================================================================
 # Scenario 2: theme-switch.sh with --dark (no wallpaper arg -> cached wallpaper):
 # settings.toml mode flips to dark, cache mode updates, gtk-base.css switches to
@@ -323,8 +349,27 @@ assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME
 assert_contains 'data-theme="dark"' "$(cat "$CACHE/firefox-homepage.html" 2>/dev/null)" "s2_firefox_homepage_dark"
 assert_contains "--matugen-color-scheme: dark;" "$(cat "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" 2>/dev/null)" "s2_firefox_css_dark"
 
+# M3 templates re-render non-empty in the dark pass.
+assert_file "$CACHE/gtk3-m3.css" "s2_rendered_gtk3_m3"
+assert_file "$CACHE/gtk4-m3.css" "s2_rendered_gtk4_m3"
+assert_file "$CACHE/qt-m3.qss" "s2_rendered_qt_m3"
+
+# Dynamic matugen output: dark renders must differ from the light snapshots.
+if cmp -s "$TMP_HOME/gtk3-m3.light.css" "$CACHE/gtk3-m3.css"; then
+    echo "FAIL [s2_gtk3_m3_differs_from_light]: gtk3-m3.css identical across light/dark modes" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
+if cmp -s "$TMP_HOME/qt-m3.light.qss" "$CACHE/qt-m3.qss"; then
+    echo "FAIL [s2_qt_m3_differs_from_light]: qt-m3.qss identical across light/dark modes" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
+
 # Dark render pass leaves no unresolved tokens either
-leftover="$(grep -rlI '{{' "$CACHE" 2>/dev/null || true)"
+leftover="$(grep -rlI '{{' "$CACHE" "$OBSIDIAN_SNIPPET" 2>/dev/null || true)"
 assert_eq "" "$leftover" "s2_no_unresolved_tokens"
 
 # ==============================================================================

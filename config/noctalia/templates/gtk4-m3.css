@@ -1,0 +1,621 @@
+/* ===================================================================
+   GTK 4 / libadwaita — Strict Material You (M3) solid-opaque geometry
+   & tonal elevation. Rendered by matugen/noctalia; every color comes
+   from a Noctalia M3 token. No hardcoded hex, no translucency.
+   =================================================================== */
+
+/* ---------- Windows & views ---------- */
+window,
+window.background {
+  background-color: {{ colors.surface.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+.view,
+.view text,
+textview text {
+  background-color: {{ colors.surface.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+paned > separator {
+  background-color: {{ colors.outline_variant.default.hex }};
+  border: none;
+  min-width: 1px;
+  min-height: 1px;
+}
+
+/* ---------- Headerbars & window controls ---------- */
+headerbar {
+  background-color: {{ colors.surface_container.default.hex }};
+  background-image: none;
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  box-shadow: none;
+  min-height: 46px;
+  padding: 0 6px;
+}
+
+windowcontrols button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 9999px;
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  color: {{ colors.on_surface_variant.default.hex }};
+  border: none;
+  box-shadow: none;
+}
+
+windowcontrols button:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+windowcontrols button:active {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+windowcontrols button.close {
+  background-color: {{ colors.surface_container_highest.default.hex }};
+}
+
+/* ---------- Statusbar & menubar ---------- */
+statusbar {
+  background-color: {{ colors.surface_container.default.hex }};
+  color: {{ colors.on_surface_variant.default.hex }};
+  border: none;
+}
+
+menubar {
+  background-color: {{ colors.surface_container.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  padding: 0 4px;
+}
+
+menubar > button {
+  background-color: transparent;
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  border-radius: 9999px;
+  padding: 4px 12px;
+}
+
+menubar > button:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+/* ---------- Buttons ---------- */
+button {
+  background-image: none;
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface_variant.default.hex }};
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+  text-shadow: none;
+  padding: 6px 16px;
+  min-height: 34px;
+  transition: background-color 200ms ease-out;
+}
+
+button:hover {
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+button:active,
+button:checked,
+button.toggle:checked {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+button:disabled {
+  background-color: {{ colors.surface_container.default.hex }};
+  color: {{ colors.on_surface_variant.default.hex }};
+  opacity: 0.55;
+}
+
+button.suggested-action,
+button:first-child.suggested-action {
+  background-color: {{ colors.primary.default.hex }};
+  color: {{ colors.on_primary.default.hex }};
+}
+
+button.suggested-action:hover {
+  background-color: {{ colors.primary.default.hex }};
+  color: {{ colors.on_primary.default.hex }};
+}
+
+button.suggested-action:active,
+button.suggested-action:checked {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+button.destructive-action {
+  background-color: {{ colors.error.default.hex }};
+  color: {{ colors.on_error.default.hex }};
+}
+
+button.destructive-action:hover {
+  background-color: {{ colors.error.default.hex }};
+  color: {{ colors.on_error.default.hex }};
+}
+
+button.destructive-action:active,
+button.destructive-action:checked {
+  background-color: {{ colors.error_container.default.hex }};
+  color: {{ colors.on_error_container.default.hex }};
+}
+
+button.flat {
+  background-color: transparent;
+  color: {{ colors.on_surface_variant.default.hex }};
+  border: none;
+  box-shadow: none;
+}
+
+button.flat:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+button.flat:active {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+button.circular {
+  border-radius: 9999px;
+  min-width: 42px;
+  min-height: 42px;
+  padding: 0;
+}
+
+/* ---------- Linked groups (segmented controls) ---------- */
+.linked button:first-child,
+.linked entry:first-child {
+  border-radius: 9999px 6px 6px 9999px;
+}
+
+.linked button:last-child,
+.linked entry:last-child {
+  border-radius: 6px 9999px 9999px 6px;
+}
+
+.linked button:only-child,
+.linked entry:only-child {
+  border-radius: 9999px;
+}
+
+.linked button:not(:first-child):not(:last-child),
+.linked entry:not(:first-child):not(:last-child) {
+  border-radius: 6px;
+}
+
+/* ---------- Dropdowns ---------- */
+dropdown > button {
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+  padding: 6px 12px;
+  min-height: 34px;
+}
+
+dropdown > button:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+dropdown > button:checked,
+dropdown > button:active {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+dropdown popover,
+dropdown popover contents {
+  border-radius: 16px;
+}
+
+/* ---------- Entries, search & spinbuttons ---------- */
+entry {
+  background-image: none;
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+  padding: 8px 14px;
+  min-height: 36px;
+  caret-color: {{ colors.primary.default.hex }};
+}
+
+entry:focus-within {
+  border: 2px solid {{ colors.primary.default.hex }};
+  padding: 6px 12px;
+}
+
+entry:disabled {
+  background-color: {{ colors.surface_container.default.hex }};
+  color: {{ colors.on_surface_variant.default.hex }};
+  opacity: 0.55;
+}
+
+entry selection {
+  background-color: {{ colors.primary.default.hex }};
+  color: {{ colors.on_primary.default.hex }};
+}
+
+searchbar {
+  background-color: {{ colors.surface_container.default.hex }};
+  border: none;
+  padding: 6px;
+}
+
+searchbar entry {
+  border-radius: 9999px;
+}
+
+spinbutton {
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  border-radius: 9999px;
+  border: none;
+  padding: 0;
+}
+
+spinbutton entry {
+  background-color: transparent;
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+}
+
+spinbutton button {
+  background-color: transparent;
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+  color: {{ colors.on_surface_variant.default.hex }};
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0;
+}
+
+spinbutton button:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+textview {
+  background-color: {{ colors.surface.default.hex }};
+  border-radius: 12px;
+  border: none;
+}
+
+textview text {
+  background-color: {{ colors.surface.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+  border-radius: 12px;
+}
+
+/* ---------- Switches ---------- */
+switch {
+  min-width: 52px;
+  min-height: 28px;
+  border-radius: 9999px;
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  background-image: none;
+  border: 2px solid {{ colors.outline.default.hex }};
+  box-shadow: none;
+  transition: background-color 200ms ease-out;
+}
+
+switch:checked {
+  background-color: {{ colors.primary.default.hex }};
+  border-color: {{ colors.primary.default.hex }};
+}
+
+switch > slider {
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 9999px;
+  background-color: {{ colors.outline.default.hex }};
+  border: none;
+  box-shadow: none;
+}
+
+switch:checked > slider {
+  background-color: {{ colors.on_primary.default.hex }};
+}
+
+switch:disabled {
+  opacity: 0.55;
+}
+
+/* ---------- Checkboxes & radios ---------- */
+checkbutton > check,
+checkbutton > radio {
+  min-width: 18px;
+  min-height: 18px;
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  background-image: none;
+  border: 2px solid {{ colors.outline.default.hex }};
+  color: transparent;
+  box-shadow: none;
+}
+
+checkbutton > check {
+  border-radius: 4px;
+}
+
+checkbutton > radio {
+  border-radius: 9999px;
+}
+
+checkbutton > check:checked,
+checkbutton > check:indeterminate,
+checkbutton > radio:checked {
+  background-color: {{ colors.primary.default.hex }};
+  border-color: {{ colors.primary.default.hex }};
+  color: {{ colors.on_primary.default.hex }};
+}
+
+checkbutton:disabled {
+  opacity: 0.55;
+}
+
+/* ---------- Menus (popover.menu) ---------- */
+popover.menu > contents {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+  border: 1px solid {{ colors.outline_variant.default.hex }};
+  border-radius: 16px;
+  box-shadow: none;
+  padding: 6px;
+}
+
+popover.menu modelbutton {
+  background-color: transparent;
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-height: 32px;
+}
+
+popover.menu modelbutton:hover,
+popover.menu modelbutton:selected,
+popover.menu modelbutton:checked {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+popover.menu modelbutton:disabled {
+  color: {{ colors.on_surface_variant.default.hex }};
+  opacity: 0.55;
+}
+
+popover.menu separator {
+  background-color: {{ colors.outline_variant.default.hex }};
+  min-height: 1px;
+  margin: 4px 6px;
+}
+
+/* ---------- Popovers ---------- */
+popover > contents {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  border: 1px solid {{ colors.outline_variant.default.hex }};
+  border-radius: 20px;
+  box-shadow: none;
+  padding: 6px;
+}
+
+popover separator {
+  background-color: {{ colors.outline_variant.default.hex }};
+  min-height: 1px;
+}
+
+popover row:selected {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+  border-radius: 10px;
+}
+
+/* ---------- Tooltips ---------- */
+tooltip,
+popover.tooltip > contents,
+.tooltip {
+  background-color: {{ colors.inverse_surface.default.hex }};
+  color: {{ colors.inverse_on_surface.default.hex }};
+  border: none;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+
+/* ---------- Dialogs ---------- */
+dialog,
+messagedialog,
+.window-dialog {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  border: 1px solid {{ colors.outline_variant.default.hex }};
+  border-radius: 24px;
+  box-shadow: none;
+}
+
+dialog headerbar,
+messagedialog headerbar {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  border: none;
+  box-shadow: none;
+  border-radius: 24px 24px 0 0;
+}
+
+dialog button,
+messagedialog button {
+  border-radius: 9999px;
+}
+
+/* ---------- Cards & boxed lists ---------- */
+.card {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  border: 1px solid {{ colors.outline_variant.default.hex }};
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+list.boxed-list {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  border: 1px solid {{ colors.outline_variant.default.hex }};
+  border-radius: 16px;
+  box-shadow: none;
+}
+
+list.boxed-list > row {
+  border-radius: 10px;
+}
+
+/* ---------- Sidebars, navigation & lists ---------- */
+.sidebar,
+.navigation-sidebar {
+  background-color: {{ colors.surface_container_low.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+}
+
+.sidebar row,
+.navigation-sidebar row {
+  background-color: transparent;
+  color: {{ colors.on_surface.default.hex }};
+  border: none;
+  border-radius: 9999px;
+  padding: 6px 12px;
+}
+
+.sidebar row:hover,
+.navigation-sidebar row:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+}
+
+.sidebar row:selected,
+.navigation-sidebar row:selected,
+.sidebar row:selected:hover,
+.navigation-sidebar row:selected:hover {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+list,
+list.content,
+listview {
+  background-color: {{ colors.surface.default.hex }};
+  border: none;
+}
+
+/* ---------- Notebook tabs ---------- */
+notebook > header {
+  background-color: {{ colors.surface_container.default.hex }};
+  border: none;
+  padding: 4px;
+}
+
+notebook > header tab {
+  background-color: transparent;
+  background-image: none;
+  color: {{ colors.on_surface_variant.default.hex }};
+  border: none;
+  border-radius: 9999px;
+  box-shadow: none;
+  padding: 6px 16px;
+  min-height: 34px;
+}
+
+notebook > header tab:hover {
+  background-color: {{ colors.surface_container_high.default.hex }};
+  color: {{ colors.on_surface.default.hex }};
+}
+
+notebook > header tab:checked {
+  background-color: {{ colors.primary_container.default.hex }};
+  color: {{ colors.on_primary_container.default.hex }};
+}
+
+notebook > header tab:disabled {
+  opacity: 0.55;
+}
+
+notebook > stack {
+  background-color: {{ colors.surface.default.hex }};
+}
+
+/* ---------- Progressbars & scales ---------- */
+progressbar > trough {
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  background-image: none;
+  border: none;
+  border-radius: 9999px;
+  min-height: 8px;
+}
+
+progressbar > trough > progress {
+  background-color: {{ colors.primary.default.hex }};
+  background-image: none;
+  border: none;
+  border-radius: 9999px;
+  min-height: 8px;
+}
+
+scale > trough {
+  background-color: {{ colors.surface_container_highest.default.hex }};
+  background-image: none;
+  border: none;
+  border-radius: 9999px;
+  min-height: 6px;
+}
+
+scale > trough > highlight {
+  background-color: {{ colors.primary.default.hex }};
+  border-radius: 9999px;
+}
+
+scale > trough > slider {
+  min-width: 20px;
+  min-height: 20px;
+  border-radius: 9999px;
+  background-color: {{ colors.primary.default.hex }};
+  border: none;
+  box-shadow: none;
+  margin: -7px;
+}
+
+/* ---------- Scrollbars (thin floating pills) ---------- */
+scrollbar {
+  background-color: transparent;
+  border: none;
+}
+
+scrollbar > range > trough > slider {
+  min-width: 6px;
+  min-height: 40px;
+  border-radius: 9999px;
+  background-color: {{ colors.outline_variant.default.hex }};
+  border: none;
+  margin: 2px;
+}
+
+scrollbar > range > trough > slider:hover {
+  background-color: {{ colors.outline.default.hex }};
+}
+
+/* ---------- Global text selection ---------- */
+selection {
+  background-color: {{ colors.primary.default.hex }};
+  color: {{ colors.on_primary.default.hex }};
+}

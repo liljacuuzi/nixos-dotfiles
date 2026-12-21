@@ -47,7 +47,7 @@
         cyan = { color = "#56b6c2"; blend = true; };
       };
 
-      # All 22 user templates rendered by both the Noctalia GUI engine and the
+      # All 25 user templates rendered by both the Noctalia GUI engine and the
       # `noctalia theme -c` CLI (via the generated cli-templates.toml).
       userTemplates = {
         # Regular Material You templates: Shell & Terminal Programs
@@ -142,6 +142,18 @@
           input_path = "${templatesDir}/chrome-policy.json";
           output_path = "~/.cache/matugen/chrome-policy.json";
         };
+        gtk3_m3 = {
+          input_path = "${templatesDir}/gtk3-m3.css";
+          output_path = "~/.cache/matugen/gtk3-m3.css";
+        };
+        gtk4_m3 = {
+          input_path = "${templatesDir}/gtk4-m3.css";
+          output_path = "~/.cache/matugen/gtk4-m3.css";
+        };
+        qt_m3 = {
+          input_path = "${templatesDir}/qt-m3.qss";
+          output_path = "~/.cache/matugen/qt-m3.qss";
+        };
       };
     in
     {
@@ -165,6 +177,14 @@
             background_opacity = 0.60;
             capsule = true;
             capsule_opacity = 0.75;
+            radius = 17;
+            radius_top_left = 17;
+            radius_top_right = 17;
+            radius_bottom_left = 17;
+            radius_bottom_right = 17;
+            border_width = 0.0;
+            capsule_border_width = 0.0;
+            compositor_blur = true;
             margin_edge = 7;
             margin_ends = 3;
             panel_overlap = -2;
@@ -179,7 +199,7 @@
                 enabled = true;
                 accordion = true;
                 accordion_direction = "end";
-                border_width = 1.0;
+                border_width = 0.0;
                 fill = "surface_container";
                 members = [ "media" "widget" ];
                 opacity = 0.75;
@@ -190,7 +210,7 @@
                 enabled = true;
                 accordion = false;
                 accordion_direction = "end";
-                border_width = 1.0;
+                border_width = 0.0;
                 fill = "surface_container";
                 members = [ "workspaces" ];
                 opacity = 0.75;
@@ -201,7 +221,7 @@
                 enabled = true;
                 accordion = true;
                 accordion_direction = "end";
-                border_width = 1.0;
+                border_width = 0.0;
                 fill = "surface_container";
                 members = [ "sysmon" "wallhaven" "widget_2" "theme-switcher" ];
                 opacity = 0.75;
@@ -212,7 +232,7 @@
                 enabled = true;
                 accordion = true;
                 accordion_direction = "end";
-                border_width = 1.0;
+                border_width = 0.0;
                 fill = "surface_container";
                 members = [ "indicator" "gamermode" "shaders-bar" ];
                 opacity = 0.75;
@@ -222,16 +242,38 @@
           };
         };
 
+        # Dock shares the bar's M3 tonal elevation language (rounded, translucent,
+        # blurred). `enabled` stays owned by user state so live toggles persist.
+        dock = {
+          radius = 24;
+          radius_top_left = 24;
+          radius_top_right = 24;
+          radius_bottom_left = 24;
+          radius_bottom_right = 24;
+          background_opacity = 0.35;
+          compositor_blur = true;
+          border_width = 0.0;
+          shadow = true;
+        };
+
         # idle.behavior is owned by profile-oled.
 
         audio.enable_screenshot_sounds = false;
 
         notification = {
           background_opacity = 0.75;
+          border = true;
+          border_color = "outline_variant";
+          border_width = 1.0;
           colorize_icons = true;
         };
 
-        osd.background_opacity = 0.85;
+        osd = {
+          background_opacity = 0.80;
+          border = true;
+          border_color = "outline_variant";
+          border_width = 1.0;
+        };
 
         plugins.enabled = [
           "aabidk20/yt-music"
@@ -252,10 +294,19 @@
           umbriel_overview_type_to_launch_enabled = true;
           greeter_sync.auto_sync = true;
           settings_window_translucent = true;
+          corner_radius_scale = 1.5;
+          button_borders = false;
+          card_borders = false;
+          input_borders = false;
+          popup_borders = false;
           panel = {
             transparency_mode = "glass";
             list_item_background = true;
             open_near_click_control_center = true;
+            borders = true;
+            border_color = "outline_variant";
+            border_width = 1.0;
+            shadow = true;
           };
         };
 
@@ -343,7 +394,7 @@
           prefer_no_csd = true;
           opaque_fullscreen = false;
           border_width = 2;
-          corner_radius = 10;
+          corner_radius = 16;
           blur = {
             enabled = true;
             optimized = true;
@@ -353,6 +404,25 @@
             brightness = 0.92;
             contrast = 0.92;
             saturation = 1.25;
+          };
+          shadow = {
+            enabled = true;
+            offset_x = 0;
+            offset_y = 4;
+            softness = 18;
+          };
+          tab_bar = {
+            corner_radius = 12;
+            height = 28;
+            padding = 10;
+            tab_gap = 4;
+            font = "Inter 10";
+          };
+          title_bar = {
+            # 100 is Umbriel's max; effectively a fully-rounded pill button.
+            button_corner_radius = 100;
+            button_background = true;
+            font = "Inter 10";
           };
         };
 
@@ -386,6 +456,19 @@
             blur = true;
             blur_optimized = false;
             blur_ignore_alpha = 0.0;
+          }
+          {
+            # Luciole live frosted-glass backdrop blur (blurs windows underneath).
+            match.app_id = "^dev\\.noctalia\\.luciole(-chooser)?$";
+            blur = true;
+            blur_optimized = false;
+            blur_ignore_alpha = 0.0;
+          }
+          {
+            # M3 modal dialogs: rounded corners with a dimmed backdrop.
+            match.is_dialog = true;
+            corner_radius = 24;
+            dim_behind = 0.35;
           }
           {
             match.app_id = "^dev.noctalia.Noctalia$";
@@ -433,7 +516,9 @@
           {
             match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$";
             blur = true;
-            blur_ignore_alpha = 0.6;
+            # Low alpha threshold so Noctalia's frosted-glass surfaces keep the
+            # live blur instead of falling back to a flat backdrop.
+            blur_ignore_alpha = 0.05;
             blur_optimized = false;
             blur_popups = true;
           }
@@ -569,6 +654,17 @@
     xdg.configFile."umbriel-mimeapps.list".text = ''
       [Default Applications]
       inode/directory=dev.noctalia.luciole.desktop
+    '';
+
+    # Luciole base config: M3 geometry scale + frosted-glass browser opacity.
+    # Live GUI edits persist in ~/.config/luciole/settings.toml, which
+    # Luciole deep-merges on top of this file.
+    xdg.configFile."luciole/config.toml".text = ''
+      schema_version = 1
+
+      [browser]
+      background_opacity = 0.80
+      corner_radius_scale = 1.5
     '';
   };
 }

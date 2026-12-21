@@ -310,7 +310,12 @@ else
 fi
 
 # theme-reload.sh side effects (invoked by theme-switch.sh), light mode
-assert_contains "gtk-contained.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s1_gtk_base_light"
+if [ -e "$CACHE/gtk-base.css" ]; then
+    echo "FAIL [s1_no_legacy_gtk_base]: legacy $CACHE/gtk-base.css was created" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s1_gtk3_prefer_dark_0"
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s1_gtk4_prefer_dark_0"
 
@@ -321,8 +326,7 @@ cp "$CACHE/qt-m3.qss" "$TMP_HOME/qt-m3.light.qss"
 
 # ==============================================================================
 # Scenario 2: theme-switch.sh with --dark (no wallpaper arg -> cached wallpaper):
-# settings.toml mode flips to dark, cache mode updates, gtk-base.css switches to
-# the dark Adwaita base, and gtk prefer-dark-theme becomes 1.
+# settings.toml mode flips to dark, cache mode updates, and gtk prefer-dark-theme becomes 1.
 # ==============================================================================
 rc=0
 WAYLAND_DISPLAY="" DISPLAY="" bash "$THEME_SWITCH" --dark < /dev/null 2>&1 || rc=$?
@@ -341,7 +345,12 @@ assert_contains "padding = 4" "$s" "s2_preserved_padding"
 assert_eq "1" "$(grep -c '^config_version =' "$SETTINGS")" "s2_single_config_version"
 assert_contains "config_version =" "$(head -n 3 "$SETTINGS")" "s2_config_version_at_top"
 
-assert_contains "gtk-contained-dark.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s2_gtk_base_dark"
+if [ -e "$CACHE/gtk-base.css" ]; then
+    echo "FAIL [s2_no_legacy_gtk_base]: legacy $CACHE/gtk-base.css was created" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s2_gtk3_prefer_dark_1"
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s2_gtk4_prefer_dark_1"
 
@@ -390,7 +399,6 @@ assert_eq "0" "$rc" "s3_reload_rc"
 assert_eq "$WALLPAPER_B" "$(cat "$CACHE/wallpaper" 2>/dev/null)" "s3_cache_wallpaper_from_env"
 assert_eq "light" "$(cat "$CACHE/mode" 2>/dev/null)" "s3_cache_mode_light"
 
-assert_contains "gtk-contained.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s3_gtk_base_light"
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s3_gtk3_prefer_dark_0"
 assert_contains "gtk-application-prefer-dark-theme = 0" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s3_gtk4_prefer_dark_0"
 
@@ -409,7 +417,6 @@ assert_eq "0" "$rc" "s3b_reload_rc"
 assert_eq "$WALLPAPER_A" "$(cat "$CACHE/wallpaper" 2>/dev/null)" "s3b_cache_wallpaper_flag"
 assert_eq "dark" "$(cat "$CACHE/mode" 2>/dev/null)" "s3b_cache_mode_flag"
 assert_eq "vibrant" "$(cat "$CACHE/scheme" 2>/dev/null)" "s3b_cache_scheme_flag"
-assert_contains "gtk-contained-dark.css" "$(cat "$CACHE/gtk-base.css" 2>/dev/null)" "s3b_gtk_base_dark"
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-3.0/settings.ini" 2>/dev/null)" "s3b_gtk3_prefer_dark_1"
 assert_contains "gtk-application-prefer-dark-theme = 1" "$(cat "$XDG_CONFIG_HOME/gtk-4.0/settings.ini" 2>/dev/null)" "s3b_gtk4_prefer_dark_1"
 

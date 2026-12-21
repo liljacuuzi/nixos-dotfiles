@@ -166,55 +166,7 @@
     systemd.user.services.xsettingsd.Unit.ConditionEnvironment = "!WAYLAND_DISPLAY";
     systemd.user.services.xsettingsd.Service.ExecStart = lib.mkForce "${pkgs.xsettingsd}/bin/xsettingsd -c %h/.config/xsettingsd/xsettingsd.conf";
 
-    # Dynamic GTK themes (matugen-a & matugen-b for live hot-reloading)
-    # gtk-base.css carries the Adwaita dark/light base (written by theme-reload.sh),
-    # noctalia.css carries the wallpaper-generated palette (written by Noctalia's
-    # builtin gtk3/gtk4 templates).
-    xdg.dataFile."themes/matugen-a/gtk-3.0/gtk.css".text = ''
-      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk-base.css");
-      @import url("file://${config.home.homeDirectory}/.config/gtk-3.0/noctalia.css");
-      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk3-m3.css");
-    '';
-    xdg.dataFile."themes/matugen-a/gtk-4.0/gtk.css".text = ''
-      @import url("file://${config.home.homeDirectory}/.config/gtk-4.0/noctalia.css");
-      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk4-m3.css");
-    '';
-    xdg.dataFile."themes/matugen-a/index.theme".text = ''
-      [Desktop Entry]
-      Type=X-GNOME-Metatheme
-      Name=matugen-a
-      Comment=Matugen Dynamic Theme A
-      Encoding=UTF-8
-
-      [X-GNOME-Metatheme]
-      GtkTheme=matugen-a
-      IconTheme=Papirus-Dark
-    '';
-
-    xdg.dataFile."themes/matugen-b/gtk-3.0/gtk.css".text = ''
-      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk-base.css");
-      @import url("file://${config.home.homeDirectory}/.config/gtk-3.0/noctalia.css");
-      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk3-m3.css");
-    '';
-    xdg.dataFile."themes/matugen-b/gtk-4.0/gtk.css".text = ''
-      @import url("file://${config.home.homeDirectory}/.config/gtk-4.0/noctalia.css");
-      @import url("file://${config.home.homeDirectory}/.cache/matugen/gtk4-m3.css");
-    '';
-    xdg.dataFile."themes/matugen-b/index.theme".text = ''
-      [Desktop Entry]
-      Type=X-GNOME-Metatheme
-      Name=matugen-b
-      Comment=Matugen Dynamic Theme B
-      Encoding=UTF-8
-
-      [X-GNOME-Metatheme]
-      GtkTheme=matugen-b
-      IconTheme=Papirus-Dark
-    '';
-
-    # Legacy & Flatpak / user icon & theme compatibility
-    home.file.".themes/matugen-a".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.local/share/themes/matugen-a";
-    home.file.".themes/matugen-b".source = config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.local/share/themes/matugen-b";
+    # Legacy & Flatpak / user icon compatibility
     home.file.".icons/Papirus-Dark".source = "${pkgs.papirus-icon-theme}/share/icons/Papirus-Dark";
     home.file.".icons/Papirus".source = "${pkgs.papirus-icon-theme}/share/icons/Papirus";
     xdg.dataFile."icons/Papirus-Dark".source = "${pkgs.papirus-icon-theme}/share/icons/Papirus-Dark";

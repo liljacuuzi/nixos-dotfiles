@@ -135,18 +135,8 @@ printf '%s' "$MODE" > "$CACHE_DIR/mode"
 printf '%s' "$SCHEME" > "$CACHE_DIR/scheme"
 
 # ------------------------------------------------------------------------------
-# GTK base CSS: Adwaita contained base per mode
+# GTK dark/light preference (Noctalia owns adw-gtk3 / adw-gtk3-dark + noctalia.css)
 # ------------------------------------------------------------------------------
-if [ "$MODE" = "dark" ]; then
-    cat > "$CACHE_DIR/gtk-base.css" <<'EOF'
-@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
-EOF
-else
-    cat > "$CACHE_DIR/gtk-base.css" <<'EOF'
-@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
-EOF
-fi
-
 PREFER_DARK=0
 [ "$MODE" = "dark" ] && PREFER_DARK=1
 
@@ -313,16 +303,15 @@ if [ -z "${WAYLAND_DISPLAY:-}" ] && [ -n "${DISPLAY:-}" ]; then
 
     echo "==> Updating GTK apps..."
     XSETTINGS_CONF="$CONFIG_DIR/xsettingsd/xsettingsd.conf"
-    # Toggle between matugen-a and matugen-b so GTK detects a theme change and reloads CSS live
-    if [ -f "$XSETTINGS_CONF" ] && grep -q 'Net/ThemeName "matugen-a"' "$XSETTINGS_CONF"; then
-        NEXT_THEME="matugen-b"
+    if [ "$MODE" = "dark" ]; then
+        GTK_THEME="adw-gtk3-dark"
     else
-        NEXT_THEME="matugen-a"
+        GTK_THEME="adw-gtk3"
     fi
 
     mkdir -p "$CONFIG_DIR/xsettingsd"
     cat << EOF > "$XSETTINGS_CONF"
-Net/ThemeName "$NEXT_THEME"
+Net/ThemeName "$GTK_THEME"
 Net/IconThemeName "Papirus-Dark"
 Gtk/FontName "Inter 10"
 Gtk/CursorThemeName "Bibata-Modern-Classic"
@@ -335,13 +324,18 @@ EOF
     fi
 
     if command -v gsettings >/dev/null 2>&1; then
-        gsettings set org.gnome.desktop.interface gtk-theme "$NEXT_THEME" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface gtk-theme "$GTK_THEME" 2>/dev/null || true
         gsettings set org.gnome.desktop.interface color-scheme "prefer-$MODE" 2>/dev/null || true
     fi
 
     for ver in gtk-3.0 gtk-4.0; do
-        if [ -f "$CONFIG_DIR/$ver/settings.ini" ]; then
-            sed -i "s/^[[:space:]]*gtk-theme-name[[:space:]]*=.*/gtk-theme-name = $NEXT_THEME/" "$CONFIG_DIR/$ver/settings.ini" 2>/dev/null || true
+        ini="$CONFIG_DIR/$ver/settings.ini"
+        if [ -f "$ini" ]; then
+            if grep -q '^[[:space:]]*gtk-theme-name[[:space:]]*=' "$ini"; then
+                sed -i "s/^[[:space:]]*gtk-theme-name[[:space:]]*=.*/gtk-theme-name = $GTK_THEME/" "$ini" 2>/dev/null || true
+            else
+                printf 'gtk-theme-name = %s\n' "$GTK_THEME" >> "$ini"
+            fi
         fi
     done
 fi

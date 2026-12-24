@@ -100,7 +100,7 @@ UXPLAY_ARGS=(
   -fps "$TARGET_FPS"
   -FPSdata
   -nofreeze
-  -vs glimagesink
+  -vs "glsinkbin sink=gtkglsink"
 )
 
 ALLOWED_LIST="${UXPLAY_ALLOWED_DEVICES:-}"

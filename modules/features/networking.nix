@@ -126,6 +126,8 @@
 
   flake.modules.homeManager.networking = { config, pkgs, ... }:
   let
+    gstGoodGtk = pkgs.gst_all_1.gst-plugins-good.override { gtkSupport = true; };
+
     uxplay-daemon = pkgs.writeShellApplication {
       name = "uxplay-daemon";
       runtimeInputs = with pkgs; [
@@ -138,8 +140,10 @@
       ];
       text = ''
         export LIBVA_DRIVER_NAME="iHD"
+        export GDK_BACKEND="wayland"
         export GST_GL_WINDOW="wayland"
         export GST_GL_PLATFORM="egl"
+        export GST_PLUGIN_SYSTEM_PATH_1_0="${gstGoodGtk}/lib/gstreamer-1.0''${GST_PLUGIN_SYSTEM_PATH_1_0:+:$GST_PLUGIN_SYSTEM_PATH_1_0}"
         export UXPLAY_AIRPLAY_NAME="${config.my.host.name}"
         export UXPLAY_ALLOWED_DEVICES="16:61:6F:57:D5:6B"
         exec ${pkgs.bash}/bin/bash ${../../scripts/uxplay-daemon.sh}

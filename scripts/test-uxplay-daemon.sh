@@ -105,8 +105,9 @@ assert_contains "-restrict" "$args" "test_waiting_state_and_args: -restrict"
 assert_contains "-allow 16:61:6F:57:D5:6B" "$args" "test_waiting_state_and_args: -allow device id"
 assert_not_contains "-pin" "$args" "test_waiting_state_and_args: no broken -pin"
 assert_contains "-nofreeze" "$args" "test_waiting_state_and_args: -nofreeze"
-assert_contains "-vs glimagesink" "$args" "test_waiting_state_and_args: -vs glimagesink"
+assert_contains "-vs glsinkbin sink=gtkglsink" "$args" "test_waiting_state_and_args: -vs glsinkbin sink=gtkglsink"
 assert_not_contains "-vs waylandsink" "$args" "test_waiting_state_and_args: no broken waylandsink"
+assert_not_contains "-vs glimagesink" "$args" "test_waiting_state_and_args: no cropping glimagesink"
 assert_not_contains "-as 0" "$args" "test_waiting_state_and_args: audio enabled"
 stop_daemon
 

@@ -107,6 +107,7 @@ args="$(cat "$TMP_DIR/logs/uxplay_args.txt" 2>/dev/null || true)"
 assert_contains "-p" "$args" "test_waiting_state_and_args: -p"
 assert_contains "-s 2560x1600@60" "$args" "test_waiting_state_and_args: -s 2560x1600@60"
 assert_contains "-fps 60" "$args" "test_waiting_state_and_args: -fps 60"
+assert_contains "-h265" "$args" "test_waiting_state_and_args: -h265"
 assert_contains "-FPSdata" "$args" "test_waiting_state_and_args: -FPSdata"
 assert_contains "-restrict" "$args" "test_waiting_state_and_args: -restrict"
 assert_contains "-allow 16:61:6F:57:D5:6B" "$args" "test_waiting_state_and_args: -allow device id"
@@ -228,6 +229,27 @@ assert_eq "42" "$exit_rc" "test_abnormal_exit_propagates_code: propagates uxplay
 rc=0
 jq -e '.state == "off" and .pin == null and .width == null' "$STATUS_FILE" >/dev/null 2>&1 || rc=1
 assert_eq "0" "$rc" "test_abnormal_exit_propagates_code: sets off state on crash"
+
+# 7. test_h265_switches_sdp_and_updates_dimensions
+setup_env
+GATE="$TMP_DIR/logs/gate_h265"
+start_daemon "
+echo 'raop_rtp_mirror starting mirroring'
+echo '*** video format is h265 high definition (HD/4K) video 2388x1668'
+while [ ! -f '$GATE' ]; do sleep 0.05; done
+echo 'client closed connection on socket 12'
+exec sleep 5
+"
+rc=0
+wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .width == 2388 and .height == 1668' || rc=1
+assert_eq "0" "$rc" "test_h265_switches_sdp_and_updates_dimensions: updates state and dimensions"
+sdp_content="$(cat "$TMP_DIR/run/uxplay/stream.sdp" 2>/dev/null || true)"
+assert_contains "a=rtpmap:96 H265/90000" "$sdp_content" "test_h265_switches_sdp_and_updates_dimensions: SDP switched to H265"
+touch "$GATE"
+rc=0
+wait_for_jq "$STATUS_FILE" '.state == "waiting"' || rc=1
+assert_eq "0" "$rc" "test_h265_switches_sdp_and_updates_dimensions: returns to waiting on disconnect"
+stop_daemon
 
 echo "Passed: $PASS, Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

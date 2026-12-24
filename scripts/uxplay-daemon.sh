@@ -25,6 +25,7 @@ PIN=""
 AUDIO_ENABLED="true"
 UXPLAY_PID=""
 MPV_PID=""
+CODEC="H264"
 FIFO_PATH=""
 STOPPING=0
 EXPECT_FPS_XML=0
@@ -78,7 +79,7 @@ s=UxPlay
 c=IN IP4 127.0.0.1
 t=0 0
 m=video ${RTP_PORT} RTP/AVP 96
-a=rtpmap:96 H264/90000
+a=rtpmap:96 ${CODEC}/90000
 EOF
 }
 
@@ -159,6 +160,7 @@ UXPLAY_ARGS=(
   -p
   -s "${TARGET_W}x${TARGET_H}@${TARGET_FPS}"
   -fps "$TARGET_FPS"
+  -h265
   -FPSdata
   -nofreeze
   -vrtp "config-interval=1 pt=96 ! udpsink host=127.0.0.1 port=${RTP_PORT}"
@@ -233,6 +235,23 @@ while IFS= read -r line <&3; do
     continue
   fi
 
+  re_h265='video[[:space:]]format[[:space:]]is[[:space:]]h265[[:space:]]high[[:space:]]definition[[:space:]]\(HD/4K\)[[:space:]]video[[:space:]]+([0-9]+)x([0-9]+)'
+  if [[ "$line" =~ $re_h265 ]]; then
+    STATE="mirroring"
+    WIDTH="${BASH_REMATCH[1]}"
+    HEIGHT="${BASH_REMATCH[2]}"
+    FPS="${FPS:-$TARGET_FPS}"
+    PIN=""
+    EXPECT_FPS_XML=0
+    write_status
+    if [ "$CODEC" != "H265" ]; then
+      CODEC="H265"
+      stop_player
+      start_player
+    fi
+    continue
+  fi
+
   if [[ "$line" =~ Begin[[:space:]]streaming[[:space:]]to[[:space:]]GStreamer[[:space:]]video[[:space:]]pipeline ]]; then
     start_player
     STATE="mirroring"
@@ -293,6 +312,7 @@ while IFS= read -r line <&3; do
   re_disconnect='raop_rtp_mirror->running[[:space:]]is[[:space:]]no[[:space:]]longer[[:space:]]true|[Cc]lient[[:space:]]closed[[:space:]]connection[[:space:]]on[[:space:]]socket|[Cc]onnection[[:space:]]closed[[:space:]]on[[:space:]]socket|lost[[:space:]]connection[[:space:]]with[[:space:]]client|raop_rtp_mirror[[:space:]]exiting[[:space:]]TCP[[:space:]]thread|This[[:space:]]packet[[:space:]]indicates[[:space:]]video[[:space:]]stream[[:space:]]is[[:space:]]stopping'
   if [[ "$line" =~ $re_disconnect ]]; then
     stop_player
+    CODEC="H264"
     if [ "$STATE" = "mirroring" ] || [ -n "$PIN" ]; then
       STATE="waiting"
       CLIENT=""

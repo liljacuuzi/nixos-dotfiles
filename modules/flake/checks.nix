@@ -54,6 +54,32 @@
               touch "$out"
             '';
 
+        # Run the uxplay-daemon.sh stub-based test suite.
+        uxplay-daemon-test =
+          pkgs.runCommand "check-uxplay-daemon-test"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.jq
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.gawk
+              ];
+            }
+            ''
+              export TMPDIR="''${TMPDIR:-$PWD}"
+              mkdir -p "$TMPDIR"
+              cp -r ${../../scripts} "$TMPDIR/scripts"
+              chmod -R u+w "$TMPDIR/scripts"
+              bash_path="$(command -v bash)"
+              sed -i "s|^#!/usr/bin/env bash|#!$bash_path|" \
+                "$TMPDIR/scripts/uxplay-daemon.sh" \
+                "$TMPDIR/scripts/test-uxplay-daemon.sh"
+              bash "$TMPDIR/scripts/test-uxplay-daemon.sh"
+              touch "$out"
+            '';
+
         # Unit tests for the Matugen Chrome native-messaging host. The tests
         # resolve REPO_ROOT = Path(__file__).parents[3] and read
         # REPO_ROOT/config/dusky_sites, so mirror that layout under $TMPDIR.

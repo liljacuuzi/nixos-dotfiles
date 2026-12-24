@@ -22,6 +22,8 @@ PIN=""
 AUDIO_ENABLED="true"
 UXPLAY_PID=""
 FIFO_PATH=""
+STOPPING=0
+EXPECT_FPS_XML=0
 
 mkdir -p "$RUNTIME_DIR"
 
@@ -82,7 +84,13 @@ cleanup() {
   write_status
 }
 
-trap cleanup EXIT TERM INT
+on_signal() {
+  STOPPING=1
+  exit 0
+}
+
+trap cleanup EXIT
+trap on_signal TERM INT
 
 UXPLAY_ARGS=(
   -n "$AIRPLAY_NAME"
@@ -140,7 +148,26 @@ while IFS= read -r line <&3; do
     HEIGHT="${BASH_REMATCH[2]}"
     FPS="${FPS:-$TARGET_FPS}"
     PIN=""
+    EXPECT_FPS_XML=0
     write_status
+    continue
+  fi
+
+  re_xml_val='<(real|integer)>([0-9]+(\.[0-9]+)?)</(real|integer)>'
+  if [ "$EXPECT_FPS_XML" -eq 1 ]; then
+    EXPECT_FPS_XML=0
+    if [[ "$line" =~ $re_xml_val ]]; then
+      if [ "$STATE" = "mirroring" ]; then
+        FPS="$(awk -v v="${BASH_REMATCH[2]}" 'BEGIN { printf "%d", int(v + 0.5) }')"
+        write_status
+      fi
+      continue
+    fi
+  fi
+
+  re_xml_key='<key>[^<]*([Ff][Pp][Ss]|frameRate)[^<]*</key>'
+  if [[ "$line" =~ $re_xml_key ]]; then
+    EXPECT_FPS_XML=1
     continue
   fi
 
@@ -160,7 +187,7 @@ while IFS= read -r line <&3; do
     continue
   fi
 
-  if [[ "$line" =~ raop_rtp_mirror_stop|This[[:space:]]packet[[:space:]]indicates[[:space:]]video[[:space:]]stream[[:space:]]is[[:space:]]stopping|Connection[[:space:]]closed[[:space:]]on[[:space:]]socket ]]; then
+  if [[ "$line" =~ [Cc]lient[[:space:]]closed[[:space:]]connection[[:space:]]on[[:space:]]socket|[Cc]onnection[[:space:]]closed[[:space:]]on[[:space:]]socket|lost[[:space:]]connection[[:space:]]with[[:space:]]client|raop_rtp_mirror[[:space:]]exiting[[:space:]]TCP[[:space:]]thread|This[[:space:]]packet[[:space:]]indicates[[:space:]]video[[:space:]]stream[[:space:]]is[[:space:]]stopping ]]; then
     if [ "$STATE" = "mirroring" ] || [ -n "$PIN" ]; then
       STATE="waiting"
       CLIENT=""
@@ -168,6 +195,7 @@ while IFS= read -r line <&3; do
       HEIGHT=""
       FPS=""
       PIN=""
+      EXPECT_FPS_XML=0
       write_status
     fi
     continue
@@ -175,4 +203,10 @@ while IFS= read -r line <&3; do
 done
 
 exec 3<&-
-wait "$UXPLAY_PID" || true
+exit_rc=0
+wait "$UXPLAY_PID" || exit_rc=$?
+UXPLAY_PID=""
+if [ "$STOPPING" -eq 1 ]; then
+  exit 0
+fi
+exit "$exit_rc"

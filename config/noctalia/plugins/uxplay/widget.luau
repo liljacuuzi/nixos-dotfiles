@@ -1,10 +1,11 @@
 --!nonstrict
 -- Bar widget for local/uxplay:
---   Idle (off):        dimmed tablet icon, no capsule fill, no text
---   Waiting (on):      accent capsule fill ("primary_container") + "iPad"
---   Mirroring (active): highlighted capsule fill ("primary") + "iPad"
--- Uses Material 3 semantic color roles exclusively so Noctalia's desktop-wide
--- wallpaper/light/dark/OLED theming updates the widget live.
+--   Idle (off):         dimmed tablet icon, no capsule fill, no text
+--   Waiting (on):       accent pill ("primary_container") + "iPad"
+--   Mirroring (active): highlighted pill ("primary") + "iPad"
+-- Configured with widget.uxplay.capsule = false so this widget renders its own
+-- 3-state Material 3 pill using semantic color roles exclusively, updating live
+-- with Noctalia's desktop-wide wallpaper, light/dark, and OLED theming.
 
 local STATE_KEY = "uxplay"
 local PANEL_ID = "local/uxplay:panel"
@@ -19,8 +20,6 @@ local snap = noctalia.state.get(STATE_KEY) or {
 	audio_enabled = true,
 }
 
-local canFillCapsule = barWidget.setCapsuleFill ~= nil and barWidget.hasCapsule ~= nil
-local capsuleSeen = nil
 local nonceCounter = 0
 
 local function sendCommand(action)
@@ -72,38 +71,23 @@ end
 
 local function render()
 	local st = snap.state or "off"
-	local hasCap = canFillCapsule and barWidget.hasCapsule()
-	capsuleSeen = hasCap
-
 	local fillRole = nil
 	local fgRole = "on_surface_variant"
 	local showLabel = false
 	local boldLabel = false
 
 	if st == "mirroring" then
+		fillRole = "primary"
+		fgRole = "on_primary"
 		showLabel = true
 		boldLabel = true
-		if hasCap then
-			fillRole = "primary"
-			fgRole = "on_primary"
-		else
-			fgRole = "primary"
-		end
 	elseif st == "waiting" then
+		fillRole = "primary_container"
+		fgRole = "on_primary_container"
 		showLabel = true
-		if hasCap then
-			fillRole = "primary_container"
-			fgRole = "on_primary_container"
-		else
-			fgRole = "tertiary"
-		end
 	end
 
-	if canFillCapsule then
-		barWidget.setCapsuleFill(fillRole)
-	end
-
-	-- Separate keys per state so retained nodes never keep stale color/weight props.
+	-- Separate keys per state so retained nodes never keep stale fill/color/weight props.
 	local parts = {
 		ui.glyph({
 			key = st .. "-glyph",
@@ -120,18 +104,18 @@ local function render()
 		})
 	end
 
-	local container = barWidget.isVertical() and ui.column or ui.row
-	barWidget.render(container({ key = st, gap = 5, align = "center" }, parts))
-	barWidget.setTooltip(tooltipRows())
-end
+	local containerProps = {
+		key = st,
+		gap = 5,
+		align = "center",
+		padding = fillRole ~= nil and 6 or 4,
+		radius = fillRole ~= nil and 999 or nil,
+		fill = fillRole,
+	}
 
-if canFillCapsule then
-	noctalia.setUpdateInterval(2000)
-	function update()
-		if barWidget.hasCapsule() ~= capsuleSeen then
-			render()
-		end
-	end
+	local container = barWidget.isVertical() and ui.column or ui.row
+	barWidget.render(container(containerProps, parts))
+	barWidget.setTooltip(tooltipRows())
 end
 
 noctalia.state.watch(STATE_KEY, function(value)

@@ -133,18 +133,37 @@ GATE="$TMP_DIR/logs/gate_stop"
 start_daemon "
 echo 'begin video stream wxh = 1920x1080; source 2388x1668'
 echo 'begin video stream wxh = 1080x1920; source 1668x2388'
-echo 'video-stream: fps = 59.8'
+echo '  <key>fps</key>'
+echo '  <real>47.6</real>'
 while [ ! -f '$GATE' ]; do sleep 0.05; done
-echo 'raop_rtp_mirror_stop'
+echo 'client closed connection on socket 12'
 exec sleep 5
 "
 rc=0
-wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .width == 1080 and .height == 1920 and .fps == 60' || rc=1
-assert_eq "0" "$rc" "test_live_rotation_and_fps_update: rotated dimensions and rounded fps"
+wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .width == 1080 and .height == 1920 and .fps == 48' || rc=1
+assert_eq "0" "$rc" "test_live_rotation_and_fps_update: rotated dimensions and XML plist fps"
 touch "$GATE"
 rc=0
 wait_for_jq "$STATUS_FILE" '.state == "waiting" and .width == null and .height == null and .fps == null' || rc=1
-assert_eq "0" "$rc" "test_live_rotation_and_fps_update: returns to waiting on mirror stop"
+assert_eq "0" "$rc" "test_live_rotation_and_fps_update: returns to waiting on client closed connection"
+stop_daemon
+
+# 3b. test_lost_connection_clears_pin_and_mirroring
+setup_env
+GATE="$TMP_DIR/logs/gate_lost"
+start_daemon "
+echo '*** CLIENT MUST NOW ENTER PIN = \"9134\" AS AIRPLAY PASSWORD'
+while [ ! -f '$GATE' ]; do sleep 0.05; done
+echo '*** ERROR lost connection with client (network problem?)'
+exec sleep 5
+"
+rc=0
+wait_for_jq "$STATUS_FILE" '.pin == "9134"' || rc=1
+assert_eq "0" "$rc" "test_lost_connection_clears_pin_and_mirroring: pin set"
+touch "$GATE"
+rc=0
+wait_for_jq "$STATUS_FILE" '.state == "waiting" and .pin == null' || rc=1
+assert_eq "0" "$rc" "test_lost_connection_clears_pin_and_mirroring: lost connection clears pin"
 stop_daemon
 
 # 4. test_clean_exit_sets_off_state
@@ -170,6 +189,17 @@ assert_eq "0" "$rc" "test_audio_disabled_flag: status audio_enabled false"
 args="$(cat "$TMP_DIR/logs/uxplay_args.txt" 2>/dev/null || true)"
 assert_contains "-as 0" "$args" "test_audio_disabled_flag: -as 0 passed"
 stop_daemon
+
+# 6. test_abnormal_exit_propagates_code
+setup_env
+start_daemon 'exit 42'
+exit_rc=0
+wait "$DAEMON_PID" || exit_rc=$?
+DAEMON_PID=""
+assert_eq "42" "$exit_rc" "test_abnormal_exit_propagates_code: propagates uxplay exit code"
+rc=0
+jq -e '.state == "off" and .pin == null and .width == null' "$STATUS_FILE" >/dev/null 2>&1 || rc=1
+assert_eq "0" "$rc" "test_abnormal_exit_propagates_code: sets off state on crash"
 
 echo "Passed: $PASS, Failed: $FAIL"
 [ "$FAIL" -eq 0 ]

@@ -93,10 +93,10 @@ local function refresh()
 	end
 	inFlight = true
 
-	noctalia.runAsync({ "systemctl", "--user", "is-active", "uxplay.service" }, function(svcRes)
+	local startedSvc = noctalia.runAsync({ "systemctl", "--user", "is-active", "uxplay.service" }, function(svcRes)
 		local isActive = svcRes and trim(svcRes.stdout) == "active"
 
-		noctalia.runAsync({ "ip", "-4", "route", "get", "1.1.1.1" }, function(ipRes)
+		local startedIp = noctalia.runAsync({ "ip", "-4", "route", "get", "1.1.1.1" }, function(ipRes)
 			inFlight = false
 
 			local ip = "Offline"
@@ -153,16 +153,26 @@ local function refresh()
 
 			publish()
 		end)
+		if not startedIp then
+			inFlight = false
+		end
 	end)
+	if not startedSvc then
+		inFlight = false
+	end
 end
 
 local function runSystemctl(verb)
 	busy = true
 	publish()
-	noctalia.runAsync({ "systemctl", "--user", verb, "uxplay.service" }, function()
+	local started = noctalia.runAsync({ "systemctl", "--user", verb, "uxplay.service" }, function()
 		busy = false
 		refresh()
 	end)
+	if not started then
+		busy = false
+		publish()
+	end
 end
 
 local function toggleAudio()
@@ -177,10 +187,14 @@ local function toggleAudio()
 
 	local finishToggle = function()
 		if snapshot.state ~= "off" then
-			noctalia.runAsync({ "systemctl", "--user", "restart", "uxplay.service" }, function()
+			local startedRestart = noctalia.runAsync({ "systemctl", "--user", "restart", "uxplay.service" }, function()
 				busy = false
 				refresh()
 			end)
+			if not startedRestart then
+				busy = false
+				publish()
+			end
 		else
 			busy = false
 			refresh()
@@ -188,14 +202,22 @@ local function toggleAudio()
 	end
 
 	if currentlyEnabled then
-		noctalia.runAsync({ "mkdir", "-p", flagDir }, function()
+		local startedMkdir = noctalia.runAsync({ "mkdir", "-p", flagDir }, function()
 			noctalia.writeFile(flagPath, "1\n")
 			finishToggle()
 		end)
+		if not startedMkdir then
+			busy = false
+			publish()
+		end
 	else
-		noctalia.runAsync({ "rm", "-f", flagPath }, function()
+		local startedRm = noctalia.runAsync({ "rm", "-f", flagPath }, function()
 			finishToggle()
 		end)
+		if not startedRm then
+			busy = false
+			publish()
+		end
 	end
 end
 
@@ -233,7 +255,7 @@ noctalia.state.watch("command", function(cmd)
 end)
 
 local function initPaths()
-	noctalia.runAsync({
+	local startedInit = noctalia.runAsync({
 		"sh",
 		"-c",
 		'printf "%s\n%s\n%s\n" "${XDG_RUNTIME_DIR:-/tmp}" "${XDG_CONFIG_HOME:-$HOME/.config}" "$(hostname 2>/dev/null || echo nixos-laptop)"',
@@ -255,6 +277,10 @@ local function initPaths()
 		end
 		refresh()
 	end)
+	if not startedInit then
+		runtimeDir = "/tmp"
+		configDir = ""
+	end
 end
 
 noctalia.setUpdateInterval(2000)

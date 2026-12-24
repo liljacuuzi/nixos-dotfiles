@@ -138,6 +138,8 @@
       ];
       text = ''
         export LIBVA_DRIVER_NAME="iHD"
+        export GST_GL_WINDOW="wayland"
+        export GST_GL_PLATFORM="egl"
         export UXPLAY_AIRPLAY_NAME="${config.my.host.name}"
         export UXPLAY_ALLOWED_DEVICES="16:61:6F:57:D5:6B"
         exec ${pkgs.bash}/bin/bash ${../../scripts/uxplay-daemon.sh}

@@ -100,7 +100,7 @@ UXPLAY_ARGS=(
   -fps "$TARGET_FPS"
   -FPSdata
   -nofreeze
-  -vs waylandsink
+  -vs glimagesink
 )
 
 ALLOWED_LIST="${UXPLAY_ALLOWED_DEVICES:-}"
@@ -152,8 +152,28 @@ while IFS= read -r line <&3; do
     continue
   fi
 
-  if [[ "$line" =~ Client[[:space:]]identified[[:space:]]as[[:space:]]User-Agent:[[:space:]]*(.+)$ ]]; then
+  re_conn='connection[[:space:]]request[[:space:]]from[[:space:]]+(.+)[[:space:]]+\([^)]+\)[[:space:]]+with[[:space:]]deviceID'
+  if [[ "$line" =~ $re_conn ]]; then
     CLIENT="${BASH_REMATCH[1]}"
+    write_status
+    continue
+  fi
+
+  if [[ "$line" =~ Client[[:space:]]identified[[:space:]]as[[:space:]]User-Agent:[[:space:]]*(.+)$ ]]; then
+    if [ -z "$CLIENT" ]; then
+      CLIENT="${BASH_REMATCH[1]}"
+      write_status
+    fi
+    continue
+  fi
+
+  if [[ "$line" =~ Begin[[:space:]]streaming[[:space:]]to[[:space:]]GStreamer[[:space:]]video[[:space:]]pipeline ]]; then
+    STATE="mirroring"
+    WIDTH="${WIDTH:-$TARGET_W}"
+    HEIGHT="${HEIGHT:-$TARGET_H}"
+    FPS="${FPS:-$TARGET_FPS}"
+    PIN=""
+    EXPECT_FPS_XML=0
     write_status
     continue
   fi
@@ -181,7 +201,7 @@ while IFS= read -r line <&3; do
     fi
   fi
 
-  re_xml_key='<key>[^<]*([Ff][Pp][Ss]|frameRate)[^<]*</key>'
+  re_xml_key='<key>(encoderCurrentFPS|fps|frameRate)</key>'
   if [[ "$line" =~ $re_xml_key ]]; then
     EXPECT_FPS_XML=1
     continue

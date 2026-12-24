@@ -105,6 +105,8 @@ assert_contains "-restrict" "$args" "test_waiting_state_and_args: -restrict"
 assert_contains "-allow 16:61:6F:57:D5:6B" "$args" "test_waiting_state_and_args: -allow device id"
 assert_not_contains "-pin" "$args" "test_waiting_state_and_args: no broken -pin"
 assert_contains "-nofreeze" "$args" "test_waiting_state_and_args: -nofreeze"
+assert_contains "-vs glimagesink" "$args" "test_waiting_state_and_args: -vs glimagesink"
+assert_not_contains "-vs waylandsink" "$args" "test_waiting_state_and_args: no broken waylandsink"
 assert_not_contains "-as 0" "$args" "test_waiting_state_and_args: audio enabled"
 stop_daemon
 
@@ -133,17 +135,21 @@ stop_daemon
 setup_env
 GATE="$TMP_DIR/logs/gate_stop"
 start_daemon "
+echo 'connection request from Gurjots iPad (iPad16,10) with deviceID = 16:61:6F:57:D5:6B'
+echo 'Begin streaming to GStreamer video pipeline'
 echo 'begin video stream wxh = 1920x1080; source 2388x1668'
 echo 'begin video stream wxh = 1080x1920; source 1668x2388'
-echo '  <key>fps</key>'
-echo '  <real>47.6</real>'
+echo '        <key>encoderCurrentFPS</key>'
+echo '        <integer>58</integer>'
+echo '        <key>idleEncoderFPS</key>'
+echo '        <integer>0</integer>'
 while [ ! -f '$GATE' ]; do sleep 0.05; done
 echo 'client closed connection on socket 12'
 exec sleep 5
 "
 rc=0
-wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .width == 1080 and .height == 1920 and .fps == 48' || rc=1
-assert_eq "0" "$rc" "test_live_rotation_and_fps_update: rotated dimensions and XML plist fps"
+wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .client == "Gurjots iPad" and .width == 1080 and .height == 1920 and .fps == 58' || rc=1
+assert_eq "0" "$rc" "test_live_rotation_and_fps_update: client name, rotated dimensions, and encoderCurrentFPS"
 touch "$GATE"
 rc=0
 wait_for_jq "$STATUS_FILE" '.state == "waiting" and .width == null and .height == null and .fps == null' || rc=1

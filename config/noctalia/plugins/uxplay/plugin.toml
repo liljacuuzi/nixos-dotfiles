@@ -1,0 +1,28 @@
+id = "local/uxplay"
+name = "UxPlay AirPlay"
+version = "0.1.0"
+plugin_api = 43
+author = "local"
+license = "MIT"
+dependencies = []
+tags = ["networking", "display"]
+icon = "device-tablet"
+description = "Toggle UxPlay AirPlay mirroring daemon and inspect live iPad stream status."
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "widget"
+entry = "widget.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 320
+height = 300
+placement = "attached"
+position = "auto"
+keyboard_focus = "on_demand"
+dismiss_on_outside_click = true

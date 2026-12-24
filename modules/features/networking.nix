@@ -180,7 +180,7 @@
         fps=""
         target_w="2560"
         target_h="1600"
-        target_fps="60"
+        target_fps="30"
         airplay_name="${config.my.host.name}"
         pin=""
 
@@ -192,7 +192,7 @@
           fps="$(jq -r '.fps // ""' "$status_file")"
           target_w="$(jq -r '.target_width // 2560' "$status_file")"
           target_h="$(jq -r '.target_height // 1600' "$status_file")"
-          target_fps="$(jq -r '.target_fps // 60' "$status_file")"
+          target_fps="$(jq -r '.target_fps // 30' "$status_file")"
           airplay_name="$(jq -r '.airplay_name // "${config.my.host.name}"' "$status_file")"
           pin="$(jq -r '.pin // ""' "$status_file")"
           if [ "$(jq -r '.audio_enabled' "$status_file")" = "false" ]; then

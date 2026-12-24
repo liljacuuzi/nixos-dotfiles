@@ -13,7 +13,7 @@ AUDIO_DISABLED_FLAG="${CONFIG_DIR}/audio-disabled"
 AIRPLAY_NAME="${UXPLAY_AIRPLAY_NAME:-$(hostname 2>/dev/null || echo nixos-laptop)}"
 TARGET_W="${UXPLAY_TARGET_WIDTH:-2560}"
 TARGET_H="${UXPLAY_TARGET_HEIGHT:-1600}"
-TARGET_FPS="${UXPLAY_TARGET_FPS:-60}"
+TARGET_FPS="${UXPLAY_TARGET_FPS:-30}"
 RTP_PORT="${UXPLAY_RTP_PORT:-5012}"
 
 STATE="waiting"
@@ -94,13 +94,16 @@ start_player() {
     --gpu-context=wayland \
     --hwdec=vaapi \
     --vaapi-device=/dev/dri/renderD128 \
-    --profile=fast \
     --profile=low-latency \
     --untimed \
     --no-cache \
     --ao=null \
-    --scale=bilinear \
-    --dscale=bilinear \
+    --scale=spline36 \
+    --dscale=mitchell \
+    --cscale=catmull_rom \
+    --correct-downscaling=yes \
+    --linear-downscaling=no \
+    --sigmoid-upscaling=no \
     --dither-depth=no \
     --keepaspect=yes \
     --no-keepaspect-window \

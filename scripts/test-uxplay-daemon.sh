@@ -101,12 +101,12 @@ setup_env
 start_daemon 'exec sleep 5'
 STATUS_FILE="$TMP_DIR/run/uxplay/status.json"
 rc=0
-wait_for_jq "$STATUS_FILE" '.state == "waiting" and .target_width == 2560 and .target_height == 1600 and .target_fps == 60 and .audio_enabled == true and .pin == null and .airplay_name == "nixos-laptop"' || rc=1
+wait_for_jq "$STATUS_FILE" '.state == "waiting" and .target_width == 2560 and .target_height == 1600 and .target_fps == 30 and .audio_enabled == true and .pin == null and .airplay_name == "nixos-laptop"' || rc=1
 assert_eq "0" "$rc" "test_waiting_state_and_args: status.json waiting"
 args="$(cat "$TMP_DIR/logs/uxplay_args.txt" 2>/dev/null || true)"
 assert_contains "-p" "$args" "test_waiting_state_and_args: -p"
-assert_contains "-s 2560x1600@60" "$args" "test_waiting_state_and_args: -s 2560x1600@60"
-assert_contains "-fps 60" "$args" "test_waiting_state_and_args: -fps 60"
+assert_contains "-s 2560x1600@30" "$args" "test_waiting_state_and_args: -s 2560x1600@30"
+assert_contains "-fps 30" "$args" "test_waiting_state_and_args: -fps 30"
 assert_contains "-h265" "$args" "test_waiting_state_and_args: -h265"
 assert_contains "-FPSdata" "$args" "test_waiting_state_and_args: -FPSdata"
 assert_contains "-restrict" "$args" "test_waiting_state_and_args: -restrict"
@@ -137,7 +137,7 @@ notify_out="$(cat "$TMP_DIR/logs/notify.txt" 2>/dev/null || true)"
 assert_contains "4821" "$notify_out" "test_pin_notification_and_clear_on_stream: notify-send fired"
 touch "$GATE"
 rc=0
-wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .width == 1920 and .height == 1080 and .fps == 60 and .pin == null' || rc=1
+wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .width == 1920 and .height == 1080 and .fps == 30 and .pin == null' || rc=1
 assert_eq "0" "$rc" "test_pin_notification_and_clear_on_stream: mirroring clears pin"
 stop_daemon
 
@@ -165,7 +165,10 @@ mpv_args="$(cat "$TMP_DIR/logs/mpv_args.txt" 2>/dev/null || true)"
 assert_contains "--vo=gpu-next" "$mpv_args" "test_live_rotation_and_fps_update: mpv gpu-next"
 assert_contains "--hwdec=vaapi" "$mpv_args" "test_live_rotation_and_fps_update: mpv vaapi hwdec"
 assert_contains "--wayland-app-id=uxplay-mirror" "$mpv_args" "test_live_rotation_and_fps_update: mpv wayland app-id"
-assert_contains "--scale=bilinear" "$mpv_args" "test_live_rotation_and_fps_update: mpv low-iGPU bilinear scale"
+assert_contains "--scale=spline36" "$mpv_args" "test_live_rotation_and_fps_update: mpv sharp spline36 upscale"
+assert_contains "--dscale=mitchell" "$mpv_args" "test_live_rotation_and_fps_update: mpv sharp mitchell downscale"
+assert_contains "--correct-downscaling=yes" "$mpv_args" "test_live_rotation_and_fps_update: mpv correct-downscaling"
+assert_not_contains "--scale=bilinear" "$mpv_args" "test_live_rotation_and_fps_update: no blurry bilinear scale"
 mpv_pid="$(cat "$TMP_DIR/logs/mpv.pid" 2>/dev/null || true)"
 touch "$GATE"
 rc=0

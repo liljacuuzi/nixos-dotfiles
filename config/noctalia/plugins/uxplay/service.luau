@@ -7,7 +7,7 @@ local STATE_KEY = "uxplay"
 local DEFAULT_AIRPLAY_NAME = "nixos-laptop"
 local DEFAULT_TARGET_W = 2560
 local DEFAULT_TARGET_H = 1600
-local DEFAULT_TARGET_FPS = 60
+local DEFAULT_TARGET_FPS = 30
 
 local runtimeDir = nil
 local configDir = nil

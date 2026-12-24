@@ -100,7 +100,10 @@ UXPLAY_ARGS=(
   -fps "$TARGET_FPS"
   -FPSdata
   -nofreeze
-  -vs "glsinkbin sink=gtkglsink"
+  -srgb no
+  -vd vah264dec
+  -vc vapostproc
+  -vs "waylandsink drm-device=/dev/dri/renderD128"
 )
 
 ALLOWED_LIST="${UXPLAY_ALLOWED_DEVICES:-}"

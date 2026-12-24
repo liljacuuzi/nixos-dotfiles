@@ -528,6 +528,12 @@
             default_workspace = "VIDEO";
           }
           {
+            # UxPlay mirrored iPad window (mpv with --wayland-app-id=uxplay-mirror):
+            # keep on current workspace and disable 4-pass Kawase blur behind video.
+            match.app_id = "^uxplay-mirror$";
+            blur = false;
+          }
+          {
             match.app_id = "^feh-preview$";
             default_floating = true;
           }

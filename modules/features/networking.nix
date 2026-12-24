@@ -130,6 +130,7 @@
       name = "uxplay-daemon";
       runtimeInputs = with pkgs; [
         uxplay
+        mpv
         jq
         libnotify
         coreutils
@@ -140,6 +141,7 @@
         export LIBVA_DRIVER_NAME="iHD"
         export UXPLAY_AIRPLAY_NAME="${config.my.host.name}"
         export UXPLAY_ALLOWED_DEVICES="16:61:6F:57:D5:6B"
+        export UXPLAY_RTP_PORT="5012"
         exec ${pkgs.bash}/bin/bash ${../../scripts/uxplay-daemon.sh}
       '';
     };

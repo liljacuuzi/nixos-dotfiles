@@ -59,7 +59,13 @@ setup_env() {
 #!/usr/bin/env bash
 printf '%s\n' "\$*" >> "$TMP_DIR/logs/notify.txt"
 EOF
-  chmod +x "$TMP_DIR/bin/notify-send"
+  cat > "$TMP_DIR/bin/mpv" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" > "$TMP_DIR/logs/mpv_args.txt"
+printf '%s\n' "\$\$" > "$TMP_DIR/logs/mpv.pid"
+exec sleep 5
+EOF
+  chmod +x "$TMP_DIR/bin/notify-send" "$TMP_DIR/bin/mpv"
 }
 
 start_daemon() {
@@ -72,6 +78,7 @@ EOF
   chmod +x "$TMP_DIR/bin/uxplay"
 
   UXPLAY_BIN="$TMP_DIR/bin/uxplay" \
+  MPV_BIN="$TMP_DIR/bin/mpv" \
   NOTIFY_SEND_BIN="$TMP_DIR/bin/notify-send" \
   XDG_RUNTIME_DIR="$TMP_DIR/run" \
   XDG_CONFIG_HOME="$TMP_DIR/cfg" \
@@ -105,10 +112,8 @@ assert_contains "-restrict" "$args" "test_waiting_state_and_args: -restrict"
 assert_contains "-allow 16:61:6F:57:D5:6B" "$args" "test_waiting_state_and_args: -allow device id"
 assert_not_contains "-pin" "$args" "test_waiting_state_and_args: no broken -pin"
 assert_contains "-nofreeze" "$args" "test_waiting_state_and_args: -nofreeze"
-assert_contains "-srgb no" "$args" "test_waiting_state_and_args: -srgb no"
-assert_contains "-vd vah264dec" "$args" "test_waiting_state_and_args: -vd vah264dec"
-assert_contains "-vc vapostproc" "$args" "test_waiting_state_and_args: -vc vapostproc"
-assert_contains "-vs waylandsink drm-device=/dev/dri/renderD128" "$args" "test_waiting_state_and_args: -vs waylandsink"
+assert_contains "-vrtp config-interval=1 pt=96 ! udpsink host=127.0.0.1 port=5012" "$args" "test_waiting_state_and_args: -vrtp localhost RTP"
+assert_not_contains "-vs waylandsink" "$args" "test_waiting_state_and_args: no waylandsink"
 assert_not_contains "gtkglsink" "$args" "test_waiting_state_and_args: no gtkglsink"
 assert_not_contains "-vs glimagesink" "$args" "test_waiting_state_and_args: no glimagesink"
 assert_not_contains "-as 0" "$args" "test_waiting_state_and_args: audio enabled"
@@ -140,6 +145,7 @@ setup_env
 GATE="$TMP_DIR/logs/gate_stop"
 start_daemon "
 echo 'connection request from Gurjots iPad (iPad16,10) with deviceID = 16:61:6F:57:D5:6B'
+echo 'raop_rtp_mirror starting mirroring'
 echo 'Begin streaming to GStreamer video pipeline'
 echo 'begin video stream wxh = 1920x1080; source 2388x1668'
 echo 'begin video stream wxh = 1080x1920; source 1668x2388'
@@ -154,10 +160,20 @@ exec sleep 5
 rc=0
 wait_for_jq "$STATUS_FILE" '.state == "mirroring" and .client == "Gurjots iPad" and .width == 1080 and .height == 1920 and .fps == 58' || rc=1
 assert_eq "0" "$rc" "test_live_rotation_and_fps_update: client name, rotated dimensions, and encoderCurrentFPS"
+mpv_args="$(cat "$TMP_DIR/logs/mpv_args.txt" 2>/dev/null || true)"
+assert_contains "--vo=gpu-next" "$mpv_args" "test_live_rotation_and_fps_update: mpv gpu-next"
+assert_contains "--hwdec=vaapi" "$mpv_args" "test_live_rotation_and_fps_update: mpv vaapi hwdec"
+assert_contains "--wayland-app-id=uxplay-mirror" "$mpv_args" "test_live_rotation_and_fps_update: mpv wayland app-id"
+assert_contains "--scale=bilinear" "$mpv_args" "test_live_rotation_and_fps_update: mpv low-iGPU bilinear scale"
+mpv_pid="$(cat "$TMP_DIR/logs/mpv.pid" 2>/dev/null || true)"
 touch "$GATE"
 rc=0
 wait_for_jq "$STATUS_FILE" '.state == "waiting" and .width == null and .height == null and .fps == null' || rc=1
 assert_eq "0" "$rc" "test_live_rotation_and_fps_update: returns to waiting on client closed connection"
+sleep 0.1
+mpv_alive=0
+if [ -n "$mpv_pid" ] && kill -0 "$mpv_pid" 2>/dev/null; then mpv_alive=1; fi
+assert_eq "0" "$mpv_alive" "test_live_rotation_and_fps_update: mpv stopped on disconnect"
 stop_daemon
 
 # 3b. test_lost_connection_clears_pin_and_mirroring

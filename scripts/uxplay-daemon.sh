@@ -2,16 +2,19 @@
 set -euo pipefail
 
 UXPLAY_BIN="${UXPLAY_BIN:-uxplay}"
+MPV_BIN="${MPV_BIN:-mpv}"
 NOTIFY_SEND_BIN="${NOTIFY_SEND_BIN:-notify-send}"
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}/uxplay"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/uxplay"
 STATUS_FILE="${RUNTIME_DIR}/status.json"
+SDP_FILE="${RUNTIME_DIR}/stream.sdp"
 AUDIO_DISABLED_FLAG="${CONFIG_DIR}/audio-disabled"
 
 AIRPLAY_NAME="${UXPLAY_AIRPLAY_NAME:-$(hostname 2>/dev/null || echo nixos-laptop)}"
 TARGET_W="${UXPLAY_TARGET_WIDTH:-2560}"
 TARGET_H="${UXPLAY_TARGET_HEIGHT:-1600}"
 TARGET_FPS="${UXPLAY_TARGET_FPS:-30}"
+RTP_PORT="${UXPLAY_RTP_PORT:-5012}"
 
 STATE="waiting"
 CLIENT=""
@@ -21,6 +24,7 @@ FPS=""
 PIN=""
 AUDIO_ENABLED="true"
 UXPLAY_PID=""
+MPV_PID=""
 FIFO_PATH=""
 STOPPING=0
 EXPECT_FPS_XML=0
@@ -66,8 +70,64 @@ write_status() {
   mv -f "$tmp_file" "$STATUS_FILE"
 }
 
+write_sdp() {
+  cat > "$SDP_FILE" <<EOF
+v=0
+o=- 0 0 IN IP4 127.0.0.1
+s=UxPlay
+c=IN IP4 127.0.0.1
+t=0 0
+m=video ${RTP_PORT} RTP/AVP 96
+a=rtpmap:96 H264/90000
+EOF
+}
+
+start_player() {
+  if [ -n "$MPV_PID" ] && kill -0 "$MPV_PID" 2>/dev/null; then
+    return 0
+  fi
+  write_sdp
+  "$MPV_BIN" \
+    --no-config \
+    --vo=gpu-next \
+    --gpu-context=wayland \
+    --hwdec=vaapi \
+    --vaapi-device=/dev/dri/renderD128 \
+    --profile=fast \
+    --profile=low-latency \
+    --untimed \
+    --no-cache \
+    --ao=null \
+    --scale=bilinear \
+    --dscale=bilinear \
+    --dither-depth=no \
+    --keepaspect=yes \
+    --no-keepaspect-window \
+    --auto-window-resize=no \
+    --osc=no \
+    --osd-level=0 \
+    --wayland-app-id=uxplay-mirror \
+    --title="iPad AirPlay" \
+    --demuxer=lavf \
+    --demuxer-lavf-format=sdp \
+    '--demuxer-lavf-o=protocol_whitelist="file,udp,rtp,crypto,data"' \
+    --demuxer-lavf-probesize=32768 \
+    --demuxer-lavf-analyzeduration=0 \
+    "$SDP_FILE" >/dev/null 2>&1 &
+  MPV_PID=$!
+}
+
+stop_player() {
+  if [ -n "$MPV_PID" ] && kill -0 "$MPV_PID" 2>/dev/null; then
+    kill -TERM "$MPV_PID" 2>/dev/null || true
+    wait "$MPV_PID" 2>/dev/null || true
+  fi
+  MPV_PID=""
+}
+
 cleanup() {
   trap - EXIT TERM INT
+  stop_player
   if [ -n "$UXPLAY_PID" ] && kill -0 "$UXPLAY_PID" 2>/dev/null; then
     kill -TERM "$UXPLAY_PID" 2>/dev/null || true
     wait "$UXPLAY_PID" 2>/dev/null || true
@@ -75,6 +135,7 @@ cleanup() {
   if [ -n "$FIFO_PATH" ] && [ -p "$FIFO_PATH" ]; then
     rm -f "$FIFO_PATH"
   fi
+  rm -f "$SDP_FILE"
   STATE="off"
   CLIENT=""
   WIDTH=""
@@ -100,10 +161,7 @@ UXPLAY_ARGS=(
   -fps "$TARGET_FPS"
   -FPSdata
   -nofreeze
-  -srgb no
-  -vd vah264dec
-  -vc vapostproc
-  -vs "waylandsink drm-device=/dev/dri/renderD128"
+  -vrtp "config-interval=1 pt=96 ! udpsink host=127.0.0.1 port=${RTP_PORT}"
 )
 
 ALLOWED_LIST="${UXPLAY_ALLOWED_DEVICES:-}"
@@ -170,7 +228,13 @@ while IFS= read -r line <&3; do
     continue
   fi
 
+  if [[ "$line" =~ raop_rtp_mirror[[:space:]]starting[[:space:]]mirroring ]]; then
+    start_player
+    continue
+  fi
+
   if [[ "$line" =~ Begin[[:space:]]streaming[[:space:]]to[[:space:]]GStreamer[[:space:]]video[[:space:]]pipeline ]]; then
+    start_player
     STATE="mirroring"
     WIDTH="${WIDTH:-$TARGET_W}"
     HEIGHT="${HEIGHT:-$TARGET_H}"
@@ -226,7 +290,9 @@ while IFS= read -r line <&3; do
     continue
   fi
 
-  if [[ "$line" =~ [Cc]lient[[:space:]]closed[[:space:]]connection[[:space:]]on[[:space:]]socket|[Cc]onnection[[:space:]]closed[[:space:]]on[[:space:]]socket|lost[[:space:]]connection[[:space:]]with[[:space:]]client|raop_rtp_mirror[[:space:]]exiting[[:space:]]TCP[[:space:]]thread|This[[:space:]]packet[[:space:]]indicates[[:space:]]video[[:space:]]stream[[:space:]]is[[:space:]]stopping ]]; then
+  re_disconnect='raop_rtp_mirror->running[[:space:]]is[[:space:]]no[[:space:]]longer[[:space:]]true|[Cc]lient[[:space:]]closed[[:space:]]connection[[:space:]]on[[:space:]]socket|[Cc]onnection[[:space:]]closed[[:space:]]on[[:space:]]socket|lost[[:space:]]connection[[:space:]]with[[:space:]]client|raop_rtp_mirror[[:space:]]exiting[[:space:]]TCP[[:space:]]thread|This[[:space:]]packet[[:space:]]indicates[[:space:]]video[[:space:]]stream[[:space:]]is[[:space:]]stopping'
+  if [[ "$line" =~ $re_disconnect ]]; then
+    stop_player
     if [ "$STATE" = "mirroring" ] || [ -n "$PIN" ]; then
       STATE="waiting"
       CLIENT=""

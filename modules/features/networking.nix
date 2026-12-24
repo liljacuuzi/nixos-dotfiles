@@ -5,10 +5,22 @@
     # Configure network connections interactively with nmcli or nmtui.
     networking.networkmanager.enable = true;
 
-    # Open ports in the firewall (including Syncthing ports and trusted tailscale0).
+    # Open ports in the firewall (Syncthing, LocalSend, and UxPlay -p fixed AirPlay ports).
     networking.firewall.trustedInterfaces = [ "tailscale0" ];
-    networking.firewall.allowedTCPPorts = [ 53317 22000 8384 ];
-    networking.firewall.allowedUDPPorts = [ 53317 22000 21027 ];
+    networking.firewall.allowedTCPPorts = [ 53317 22000 8384 7000 7001 7100 ];
+    networking.firewall.allowedUDPPorts = [ 53317 22000 21027 6000 6001 7011 ];
+
+    # Always-on mDNS discovery for AirPlay (UxPlay), LocalSend, and LAN services
+    services.avahi = {
+      enable = true;
+      nssmdns4 = true;
+      openFirewall = true;
+      settings.publish = {
+        disable-publishing = false;
+        disable-user-service-publishing = false;
+        publish-addresses = true;
+      };
+    };
 
     # SSH & Mosh servers reachable only over trusted interfaces (tailscale0); ports stay closed on public Wi-Fi
     services.openssh = {
@@ -42,6 +54,9 @@
       "syncthing.service"
       "tailscaled.service"
       "rustdesk.service"
+    ];
+    my.power.batteryStopUserServices = [
+      "uxplay.service"
     ];
 
     services.syncthing = {
@@ -109,10 +124,124 @@
     ];
   };
 
-  flake.modules.homeManager.networking = { pkgs, ... }:
+  flake.modules.homeManager.networking = { config, pkgs, ... }:
+  let
+    uxplay-daemon = pkgs.writeShellApplication {
+      name = "uxplay-daemon";
+      runtimeInputs = with pkgs; [
+        uxplay
+        jq
+        libnotify
+        coreutils
+        gnugrep
+        gawk
+      ];
+      text = ''
+        export LIBVA_DRIVER_NAME="iHD"
+        export UXPLAY_AIRPLAY_NAME="${config.my.host.name}"
+        exec ${pkgs.bash}/bin/bash ${../../scripts/uxplay-daemon.sh}
+      '';
+    };
 
+    ipad-status = pkgs.writeShellApplication {
+      name = "ipad-status";
+      runtimeInputs = with pkgs; [
+        jq
+        iproute2
+        gawk
+        systemd
+        coreutils
+      ];
+      text = ''
+        status_file="''${XDG_RUNTIME_DIR:-/tmp}/uxplay/status.json"
+        audio_flag="''${XDG_CONFIG_HOME:-$HOME/.config}/uxplay/audio-disabled"
+
+        local_ip="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}' || true)"
+        [ -n "$local_ip" ] || local_ip="Offline"
+
+        audio_label="PipeWire (On)"
+        [ -f "$audio_flag" ] && audio_label="Muted (Off)"
+
+        if ! systemctl --user is-active --quiet uxplay.service; then
+          printf 'Status:   Off\n'
+          printf 'Local IP: %s\n' "$local_ip"
+          printf 'AirPlay:  %s\n' "${config.my.host.name}"
+          printf 'Audio:    %s\n' "$audio_label"
+          exit 0
+        fi
+
+        state="waiting"
+        client=""
+        width=""
+        height=""
+        fps=""
+        target_w="1920"
+        target_h="1080"
+        target_fps="60"
+        airplay_name="${config.my.host.name}"
+        pin=""
+
+        if [ -f "$status_file" ] && jq -e . "$status_file" >/dev/null 2>&1; then
+          state="$(jq -r '.state // "waiting"' "$status_file")"
+          client="$(jq -r '.client // ""' "$status_file")"
+          width="$(jq -r '.width // ""' "$status_file")"
+          height="$(jq -r '.height // ""' "$status_file")"
+          fps="$(jq -r '.fps // ""' "$status_file")"
+          target_w="$(jq -r '.target_width // 1920' "$status_file")"
+          target_h="$(jq -r '.target_height // 1080' "$status_file")"
+          target_fps="$(jq -r '.target_fps // 60' "$status_file")"
+          airplay_name="$(jq -r '.airplay_name // "${config.my.host.name}"' "$status_file")"
+          pin="$(jq -r '.pin // ""' "$status_file")"
+          if [ "$(jq -r '.audio_enabled' "$status_file")" = "false" ]; then
+            audio_label="Muted (Off)"
+          else
+            audio_label="PipeWire (On)"
+          fi
+        fi
+
+        if [ "$state" = "mirroring" ]; then
+          if [ -n "$client" ]; then
+            printf 'Status:   Mirroring (%s)\n' "$client"
+          else
+            printf 'Status:   Mirroring\n'
+          fi
+          printf 'Stream:   %sx%s @ %s fps\n' "''${width:-$target_w}" "''${height:-$target_h}" "''${fps:-$target_fps}"
+        else
+          printf 'Status:   Waiting for connection\n'
+          printf 'Stream:   Target %sx%s @ %s fps\n' "$target_w" "$target_h" "$target_fps"
+        fi
+        printf 'Local IP: %s\n' "$local_ip"
+        printf 'AirPlay:  %s\n' "$airplay_name"
+        printf 'Audio:    %s\n' "$audio_label"
+        if [ -n "$pin" ]; then
+          printf 'PIN:      %s\n' "$pin"
+        fi
+      '';
+    };
+  in
   {
-    home.packages = [ pkgs.localsend ];
+    home.packages = [
+      pkgs.localsend
+      pkgs.uxplay
+      uxplay-daemon
+      ipad-status
+    ];
+
+    # On-demand AirPlay mirroring receiver (stopped automatically on battery)
+    systemd.user.services.uxplay = {
+      Unit = {
+        Description = "UxPlay AirPlay Mirroring Receiver";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" "pipewire.service" ];
+      };
+      Service = {
+        Type = "simple";
+        ExecStart = "${uxplay-daemon}/bin/uxplay-daemon";
+        Environment = [ "LIBVA_DRIVER_NAME=iHD" ];
+        Restart = "on-failure";
+        RestartSec = "3s";
+      };
+    };
 
     # on-demand remote & sync services (ollama pattern: not started at boot or on AC plug-in)
     programs.zsh.shellAliases = {
@@ -122,6 +251,9 @@
       tailscale-stop  = "sudo systemctl stop tailscaled.service && echo 'Tailscale stopped'";
       syncthing-start = "sudo systemctl start syncthing.service && echo 'Syncthing active'";
       syncthing-stop  = "sudo systemctl stop syncthing.service && echo 'Syncthing stopped'";
+      ipad-start      = "systemctl --user start uxplay.service && sleep 0.3 && ipad-status";
+      ipad-stop       = "systemctl --user stop uxplay.service && echo 'UxPlay stopped'";
+      ipad-toggle     = "if systemctl --user is-active --quiet uxplay.service; then systemctl --user stop uxplay.service && echo 'UxPlay stopped'; else systemctl --user start uxplay.service && sleep 0.3 && ipad-status; fi";
     };
   };
 }

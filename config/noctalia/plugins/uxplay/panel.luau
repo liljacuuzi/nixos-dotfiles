@@ -10,9 +10,9 @@ local snap = noctalia.state.get(STATE_KEY) or {
 	state = "off",
 	local_ip = "Offline",
 	airplay_name = "nixos-laptop",
-	target_width = 1920,
-	target_height = 1080,
-	target_fps = 60,
+	target_width = 2560,
+	target_height = 1600,
+	target_fps = 30,
 	audio_enabled = true,
 	busy = false,
 }
@@ -56,9 +56,9 @@ local function render()
 		statusColor = "tertiary"
 	end
 
-	local tw = tonumber(snap.target_width) or 1920
-	local th = tonumber(snap.target_height) or 1080
-	local tf = tonumber(snap.target_fps) or 60
+	local tw = tonumber(snap.target_width) or 2560
+	local th = tonumber(snap.target_height) or 1600
+	local tf = tonumber(snap.target_fps) or 30
 	local streamText = string.format("Target %dx%d @ %d fps", tw, th, tf)
 	if st == "mirroring" then
 		local w = tonumber(snap.width) or tw

@@ -99,11 +99,27 @@ UXPLAY_ARGS=(
   -s "${TARGET_W}x${TARGET_H}@${TARGET_FPS}"
   -fps "$TARGET_FPS"
   -FPSdata
-  -pin
-  -reg
   -nofreeze
   -vs waylandsink
 )
+
+ALLOWED_LIST="${UXPLAY_ALLOWED_DEVICES:-}"
+if [ -f "${CONFIG_DIR}/allowed-devices" ]; then
+  while IFS= read -r dev_id; do
+    dev_id="${dev_id%%#*}"
+    dev_id="${dev_id//[[:space:]]/}"
+    if [ -n "$dev_id" ]; then
+      ALLOWED_LIST="${ALLOWED_LIST} ${dev_id}"
+    fi
+  done < "${CONFIG_DIR}/allowed-devices"
+fi
+
+if [ -n "${ALLOWED_LIST//[[:space:],]/}" ]; then
+  UXPLAY_ARGS+=(-restrict)
+  for dev_id in ${ALLOWED_LIST//,/ }; do
+    [ -n "$dev_id" ] && UXPLAY_ARGS+=(-allow "$dev_id")
+  done
+fi
 
 if [ "$AUDIO_ENABLED" = "false" ]; then
   UXPLAY_ARGS+=(-as 0)

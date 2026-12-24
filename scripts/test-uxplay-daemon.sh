@@ -76,6 +76,7 @@ EOF
   XDG_RUNTIME_DIR="$TMP_DIR/run" \
   XDG_CONFIG_HOME="$TMP_DIR/cfg" \
   UXPLAY_AIRPLAY_NAME="nixos-laptop" \
+  UXPLAY_ALLOWED_DEVICES="16:61:6F:57:D5:6B" \
     bash "$TARGET" >/dev/null 2>&1 &
   DAEMON_PID=$!
 }
@@ -100,8 +101,9 @@ assert_contains "-p" "$args" "test_waiting_state_and_args: -p"
 assert_contains "-s 1920x1080@60" "$args" "test_waiting_state_and_args: -s 1920x1080@60"
 assert_contains "-fps 60" "$args" "test_waiting_state_and_args: -fps 60"
 assert_contains "-FPSdata" "$args" "test_waiting_state_and_args: -FPSdata"
-assert_contains "-pin" "$args" "test_waiting_state_and_args: -pin"
-assert_contains "-reg" "$args" "test_waiting_state_and_args: -reg"
+assert_contains "-restrict" "$args" "test_waiting_state_and_args: -restrict"
+assert_contains "-allow 16:61:6F:57:D5:6B" "$args" "test_waiting_state_and_args: -allow device id"
+assert_not_contains "-pin" "$args" "test_waiting_state_and_args: no broken -pin"
 assert_contains "-nofreeze" "$args" "test_waiting_state_and_args: -nofreeze"
 assert_not_contains "-as 0" "$args" "test_waiting_state_and_args: audio enabled"
 stop_daemon

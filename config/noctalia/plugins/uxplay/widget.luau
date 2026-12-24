@@ -1,11 +1,11 @@
 --!nonstrict
 -- Bar widget for local/uxplay:
---   Idle (off):         dimmed tablet icon, no capsule fill, no text
---   Waiting (on):       accent pill ("primary_container") + "iPad"
---   Mirroring (active): highlighted pill ("primary") + "iPad"
--- Configured with widget.uxplay.capsule = false so this widget renders its own
--- 3-state Material 3 pill using semantic color roles exclusively, updating live
--- with Noctalia's desktop-wide wallpaper, light/dark, and OLED theming.
+--   Idle (off):         dimmed tablet icon ("on_surface_variant"), no text
+--   Waiting (on):       accent tablet icon + "iPad" ("tertiary")
+--   Mirroring (active): highlighted tablet icon + bold "iPad" ("primary")
+-- Uses Noctalia's native bar capsule (widget.uxplay.capsule = true) with no
+-- inner pill so hover renders a single clean highlight without double borders,
+-- and uses Material 3 semantic color roles exclusively for live theming.
 
 local STATE_KEY = "uxplay"
 local PANEL_ID = "local/uxplay:panel"
@@ -71,23 +71,20 @@ end
 
 local function render()
 	local st = snap.state or "off"
-	local fillRole = nil
 	local fgRole = "on_surface_variant"
 	local showLabel = false
 	local boldLabel = false
 
 	if st == "mirroring" then
-		fillRole = "primary"
-		fgRole = "on_primary"
+		fgRole = "primary"
 		showLabel = true
 		boldLabel = true
 	elseif st == "waiting" then
-		fillRole = "primary_container"
-		fgRole = "on_primary_container"
+		fgRole = "tertiary"
 		showLabel = true
 	end
 
-	-- Separate keys per state so retained nodes never keep stale fill/color/weight props.
+	-- Separate keys per state so retained nodes never keep stale color/weight props.
 	local parts = {
 		ui.glyph({
 			key = st .. "-glyph",
@@ -104,17 +101,8 @@ local function render()
 		})
 	end
 
-	local containerProps = {
-		key = st,
-		gap = 5,
-		align = "center",
-		padding = fillRole ~= nil and 6 or 4,
-		radius = fillRole ~= nil and 999 or nil,
-		fill = fillRole,
-	}
-
 	local container = barWidget.isVertical() and ui.column or ui.row
-	barWidget.render(container(containerProps, parts))
+	barWidget.render(container({ key = st, gap = 5, align = "center" }, parts))
 	barWidget.setTooltip(tooltipRows())
 end
 

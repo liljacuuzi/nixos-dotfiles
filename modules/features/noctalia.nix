@@ -311,7 +311,7 @@
 
         widget.uxplay = {
           type = "local/uxplay:widget";
-          capsule = false;
+          capsule = true;
         };
 
         shell = {

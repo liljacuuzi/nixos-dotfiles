@@ -16,7 +16,7 @@ local snap = noctalia.state.get(STATE_KEY) or {
 	airplay_name = "nixos-laptop",
 	target_width = 2560,
 	target_height = 1600,
-	target_fps = 30,
+	target_fps = 60,
 	audio_enabled = true,
 }
 
@@ -49,7 +49,7 @@ local function tooltipRows()
 
 	local tw = tonumber(snap.target_width) or 2560
 	local th = tonumber(snap.target_height) or 1600
-	local tf = tonumber(snap.target_fps) or 30
+	local tf = tonumber(snap.target_fps) or 60
 
 	if st == "mirroring" then
 		local w = tonumber(snap.width) or tw

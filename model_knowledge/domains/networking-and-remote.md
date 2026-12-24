@@ -10,6 +10,7 @@
 
 - **Tailscale (`tailscaled.service` & `tailscaled-set.service`):** Both units set `ConditionACPower = true` in `modules/features/networking.nix` and are stopped/started by `battery-mode` / `ac-mode` (`modules/features/power.nix`). Do **not** run `tailscale down` in power scripts (sets `WantRunning=false` and prevents automatic reconnect on AC); stopping `tailscaled.service` cleanly tears down `tailscale0` and restores DNS via `ExecStopPost=tailscaled --cleanup` while preserving `WantRunning=true`. `smalldog` is configured as operator (`--operator=smalldog`), so `tailscale up`/`status`/`set` run without `sudo`.
 - **RustDesk Unattended Access (`rustdesk.service`):** Nixpkgs has no `services.rustdesk` client module; `pkgs.rustdesk-flutter` + custom `systemd.services.rustdesk` (`rustdesk --service` as `root`, `ConditionACPower = true`) live in `modules/features/networking.nix` and are stopped/started by `battery-mode`/`ac-mode` (`modules/features/power.nix`). Keep `"/run/wrappers"` and `"/run/current-system/sw"` in the service `path` so `rustdesk --service` can invoke `sudo` to launch `rustdesk --server` as `smalldog`. Keep `xhost +SI:localuser:smalldog` in `displayManager.sessionCommands` (`modules/features/desktop.nix`, because SDDM uses randomized `/tmp/xauth_*` cookies while `~/.Xauthority` is empty, so `rustdesk --server` fails with X11 auth errors without it), and keep Direct IP Access (`direct-server = 'Y'`, TCP `21118`) enabled in `~/.config/rustdesk/RustDesk2.toml` so Tailscale peers (`tailscale0`, trusted in firewall) can connect directly on restrictive campus Wi-Fi like UBCO Secure.
+- **UxPlay AirPlay Mirroring + Avahi (`uxplay.service`):** Use `services.avahi.settings.publish.{disable-publishing,disable-user-service-publishing,publish-addresses}` (not the obsolete `services.avahi.publish.{enable,userServices}` options). Always pass `-p` (fixed ports: TCP `7000,7001,7100`, UDP `6000,6001,7011`), `-fps 60` (UxPlay defaults to 30 fps otherwise), `-FPSdata`, `-pin -reg` (persists paired devices in `~/.uxplay.register`), and `LIBVA_DRIVER_NAME=iHD` so GStreamer VA-API decodes on the Intel iGPU without waking the RTX 5060. `scripts/uxplay-daemon.sh` writes atomic telemetry to `$XDG_RUNTIME_DIR/uxplay/status.json` and sends a `notify-send` alert on PIN prompts; `uxplay.service` is registered in `my.power.batteryStopUserServices`.
 
 ---
 
@@ -32,6 +33,12 @@
       - _"can you figure out why when trying to connect to rustdesk and remotely control my laptop from iphone that it just says connection refused. Use `model_knowledge/model-setup.md` if necessary. It may help that all of this is being done on a university network, specfically ubco secure"_ → _"yes go ahead"_ → _"go ahead"_
       - _"can you change it so that the screenlock doesnt automatically apply if i have rustdesk running at all, doesnt matter if connection is happening or not. manually pressing the screenlock shortcut should still work though"_ → _"update model-setup"_
     - _User decisions:_ Enable Direct IP Access (`direct-server = 'Y'`, TCP `21118`) in RustDesk so the iPhone connects over Tailscale (`tailscale0`, bypassing UBCO Secure client isolation and RustDesk public relays), add `xhost +SI:localuser:smalldog` declaratively so `rustdesk --server` can access X11 `:0` under SDDM's randomized `/tmp/xauth_*` cookie, and inhibit automatic locking (`xidlehook` + `xss-lock` via `--auto`) whenever RustDesk is running while keeping `Super+Shift+L` manual locking unconditional.
+
+19. **UxPlay AirPlay iPad Mirroring, Always-On Avahi, Shell Shortcuts & Noctalia Bar Widget ([`ab467356`](conversation://ab467356-fe95-49d9-8755-f8a9332256d5), 2026-12-24):**
+    - _Prompts:_
+      - _"can you make a plan to add uxplay to my system, alongside avahi for network discovery so i can view my ipad screen on this laptop, and make a shell shortcut for all of this... Could you also plan how would implement a widget for nocatalia bar so that i can turn on or off uxplay background daemon with left click, hover shows a tooltip showing local ip and connection status, on idel (server off) it displays a dimmed tablet icon, waiting (server on) displays accent-coloured capsule showing iPad (with resolution + fps when hovered) abd mirroring active has highlighted capsule showing 'iPad' (plus live resolution and fps when hovered)."_
+      - _"go with recomendded... go with option 1, also would it perform well if it was all streamed on the intel igpu only?"_ → _"go with approach A, and i prefer a small quick-info/controls popover panel"_ → _"go native, and make sure that noctalias desktop-wide themeing works on the widget"_
+    - _User decisions:_ Always-on `avahi-daemon` + on-demand user `uxplay.service` (auto-stopped on battery), `1920x1080@60`, PipeWire audio (with popover toggle), `-pin -reg` pairing, Intel iGPU VA-API (`LIBVA_DRIVER_NAME=iHD`), fixed `-p` AirPlay firewall ports, Approach A (`scripts/uxplay-daemon.sh` atomic `status.json` + PIN `notify-send` + native `local/uxplay` Noctalia Luau plugin with 3-state M3-themed bar capsule and right-click quick-controls popover).
 
 ---
 
@@ -78,3 +85,21 @@
 - **`units-nix/session.nix`:** Added `rustdeskRunning` `--auto` guard to `oxwm-lock-warn` and `oxwm-lock`, and set `programs.xss-lock.lockerCommand = "/run/current-system/sw/bin/oxwm-lock --auto"`.
 - **`config/oxwm/modules/screen-lock.lua`:** Passed `--auto` to `oxwm-lock-warn` and `oxwm-lock` in `xidlehook` timers.
 - **`~/.config/rustdesk/RustDesk2.toml` (runtime user config):** Enabled `direct-server = 'Y'` under `[options]` so `rustdesk --server` listens on TCP `21118` for Tailscale Direct IP connections.
+
+---
+
+### Part 19: UxPlay AirPlay Mirroring, Avahi Discovery, Shell Shortcuts & Noctalia Bar Widget
+
+#### Design Philosophy & Decisions
+
+- **Always-On Avahi + On-Demand User `uxplay.service`:** `services.avahi` stays enabled at boot (`openFirewall = true`, `nssmdns4 = true`, `settings.publish` enabled) with negligible idle overhead, while `uxplay.service` is a user systemd unit (`wantedBy = []`, registered in `my.power.batteryStopUserServices`) so the Noctalia bar widget and `ipad-*` shell aliases toggle it without `sudo`.
+- **Fixed AirPlay Ports & Intel iGPU Decode:** Passing `-p` pins UxPlay to TCP `7000,7001,7100` and UDP `6000,6001,7011`, keeping the firewall tight. `LIBVA_DRIVER_NAME=iHD` + `-vs waylandsink` decodes H.264/H.265 on Intel Quick Sync without waking the RTX 5060.
+- **Shared Atomic Telemetry (`scripts/uxplay-daemon.sh`):** Wrapping `uxplay` lets a single parser track `-pin` prompts (firing `notify-send` so the 4-digit PIN is visible without `journalctl`), live `begin video stream wxh = ...` dimensions (including mid-session portrait/landscape rotation), `-FPSdata` updates, and disconnects, atomically updating `$XDG_RUNTIME_DIR/uxplay/status.json` for both `ipad-status` and the Noctalia plugin.
+- **Native Noctalia Luau Plugin (`local/uxplay`):** Uses Material 3 semantic color roles (`on_surface_variant`, `primary_container`/`on_primary_container`, `primary`/`on_primary`) exclusively via `barWidget.setCapsuleFill` and `ui.glyph`/`ui.label`, so desktop-wide wallpaper, light/dark, and OLED theming updates the widget and attached popover live.
+
+#### Files Changed
+
+- **`scripts/uxplay-daemon.sh` & `scripts/test-uxplay-daemon.sh`:** UxPlay telemetry wrapper, PIN notifier, audio-disable flag reader, and 17-assertion stub test suite (wired as `uxplay-daemon-test` in `modules/flake/checks.nix`).
+- **`modules/features/networking.nix`:** Always-on `services.avahi`, fixed AirPlay firewall ports, `my.power.batteryStopUserServices = [ "uxplay.service" ]`, HM `uxplay-daemon` + `ipad-status` + `systemd.user.services.uxplay` + `ipad-{start,stop,toggle}` Zsh aliases.
+- **`config/noctalia/plugins/uxplay/{plugin.toml,service.luau,widget.luau,panel.luau}`:** Local Noctalia Luau plugin (background poller, 3-state bar capsule + two-column tooltip, right-click attached quick-controls popover).
+- **`modules/features/noctalia.nix`:** Added `plugins.source` (`official`, `community`, `local`), enabled `local/uxplay`, and placed standalone `uxplay` capsule widget in `bar.default.end`.

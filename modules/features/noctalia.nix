@@ -192,7 +192,7 @@
             shadow = false;
             start = [ "group:g2" "active_window" ];
             center = [ "group:g3" ];
-            end = [ "network" "battery" "volume" "group:g1" "clock" "group:g4" ];
+            end = [ "uxplay" "network" "battery" "volume" "group:g1" "clock" "group:g4" ];
             capsule_group = [
               {
                 id = "g2";
@@ -275,19 +275,44 @@
           border_width = 1.0;
         };
 
-        plugins.enabled = [
-          "aabidk20/yt-music"
-          "detluck/performance-plus"
-          "noctalia/wallhaven"
-          "dmopp/nixos-updates"
-          "notfinaldev/web-search"
-          "jinliu/imagemagick-clock"
-          "ayagmar/headroom"
-          "nomadcxx/gamer-mode"
-          "barrulus/umbriel-shaders"
-          "theblackdon/theme-switcher"
-          "ashmitw/wallpaper-station"
-        ];
+        plugins = {
+          source = [
+            {
+              name = "official";
+              kind = "git";
+              location = "https://github.com/noctalia-dev/official-plugins";
+            }
+            {
+              name = "community";
+              kind = "git";
+              location = "https://github.com/noctalia-dev/community-plugins";
+            }
+            {
+              name = "local";
+              kind = "path";
+              location = "${dotfilesDir}/config/noctalia/plugins";
+            }
+          ];
+          enabled = [
+            "aabidk20/yt-music"
+            "detluck/performance-plus"
+            "noctalia/wallhaven"
+            "dmopp/nixos-updates"
+            "notfinaldev/web-search"
+            "jinliu/imagemagick-clock"
+            "ayagmar/headroom"
+            "nomadcxx/gamer-mode"
+            "barrulus/umbriel-shaders"
+            "theblackdon/theme-switcher"
+            "ashmitw/wallpaper-station"
+            "local/uxplay"
+          ];
+        };
+
+        widget.uxplay = {
+          type = "local/uxplay:widget";
+          capsule = true;
+        };
 
         shell = {
           font_family = "Inter";

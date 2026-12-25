@@ -106,6 +106,32 @@
               touch "$out"
             '';
 
+        # Run the ai-control.sh stub-based test suite.
+        ai-control-test =
+          pkgs.runCommand "check-ai-control-test"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.jq
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.gawk
+              ];
+            }
+            ''
+              export TMPDIR="''${TMPDIR:-$PWD}"
+              mkdir -p "$TMPDIR"
+              cp -r ${../../scripts} "$TMPDIR/scripts"
+              chmod -R u+w "$TMPDIR/scripts"
+              bash_path="$(command -v bash)"
+              sed -i "s|^#!/usr/bin/env bash|#!$bash_path|" \
+                "$TMPDIR/scripts/ai-control.sh" \
+                "$TMPDIR/scripts/test-ai-control.sh"
+              bash "$TMPDIR/scripts/test-ai-control.sh"
+              touch "$out"
+            '';
+
         # Unit tests for the Matugen Chrome native-messaging host. The tests
         # resolve REPO_ROOT = Path(__file__).parents[3] and read
         # REPO_ROOT/config/dusky_sites, so mirror that layout under $TMPDIR.

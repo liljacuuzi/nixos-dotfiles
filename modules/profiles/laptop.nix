@@ -232,6 +232,8 @@
       systemd.services.tailscaled.wantedBy = lib.mkForce [ ];
       systemd.services.tailscaled-set.wantedBy = lib.mkForce [ ];
       systemd.services.syncthing.wantedBy = lib.mkForce [ ];
+      systemd.services.syncthing-init.wantedBy = lib.mkForce [ ];
+      systemd.services.syncthing.wants = [ "syncthing-init.service" ];
       systemd.services.cups.wantedBy = lib.mkForce [ ];
       systemd.services.basalt.wantedBy = lib.mkForce [ ];
       systemd.services.ollama.wantedBy = lib.mkForce [ ];

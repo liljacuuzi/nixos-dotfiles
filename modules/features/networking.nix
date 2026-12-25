@@ -1,9 +1,66 @@
 {
   flake.modules.nixos.networking = { config, lib, pkgs, ... }:
-
+  let
+    mkPskWifi = n: {
+      connection = {
+        id = "wifi-psk-${toString n}";
+        type = "wifi";
+      };
+      wifi = {
+        mode = "infrastructure";
+        ssid = "$WIFI_PSK_${toString n}_SSID";
+      };
+      wifi-security = {
+        key-mgmt = "wpa-psk";
+        psk = "$WIFI_PSK_${toString n}_PSK";
+      };
+      ipv4.method = "auto";
+      ipv6.method = "auto";
+    };
+  in
   {
-    # Configure network connections interactively with nmcli or nmtui.
-    networking.networkmanager.enable = true;
+    # Configure network connections declaratively (with ad-hoc nmcli/nmtui still supported).
+    # Both SSIDs and credentials stay inside encrypted sops secrets (zero leakage in Git or /nix/store).
+    sops.secrets."wifi/env" = {
+      sopsFile = ../../secrets/common.yaml;
+      owner = "root";
+      mode = "0400";
+    };
+
+    networking.networkmanager = {
+      enable = true;
+      ensureProfiles = {
+        environmentFiles = [ config.sops.secrets."wifi/env".path ];
+        profiles = {
+          wifi-psk-1 = mkPskWifi 1;
+          wifi-psk-2 = mkPskWifi 2;
+          wifi-psk-3 = mkPskWifi 3;
+          wifi-psk-4 = mkPskWifi 4;
+          wifi-eap-1 = {
+            connection = {
+              id = "wifi-eap-1";
+              type = "wifi";
+            };
+            wifi = {
+              mode = "infrastructure";
+              ssid = "$WIFI_EAP_1_SSID";
+            };
+            wifi-security = {
+              key-mgmt = "wpa-eap";
+            };
+            "802-1x" = {
+              eap = "peap;";
+              phase2-auth = "mschapv2";
+              identity = "$WIFI_EAP_1_IDENTITY";
+              password = "$WIFI_EAP_1_PASSWORD";
+              system-ca-certs = false;
+            };
+            ipv4.method = "auto";
+            ipv6.method = "auto";
+          };
+        };
+      };
+    };
 
     # Open ports in the firewall (Syncthing, LocalSend, and UxPlay -p fixed AirPlay ports).
     networking.firewall.trustedInterfaces = [ "tailscale0" ];
@@ -59,13 +116,38 @@
       "uxplay.service"
     ];
 
+    # Host-scoped Syncthing device identity & GUI password (preserves Device ID across reinstalls)
+    sops.secrets."syncthing/key" = {
+      sopsFile = ../../secrets/${config.my.host.name}.yaml;
+      owner = config.my.user.name;
+      group = "users";
+      mode = "0400";
+    };
+    sops.secrets."syncthing/cert" = {
+      sopsFile = ../../secrets/${config.my.host.name}.yaml;
+      owner = config.my.user.name;
+      group = "users";
+      mode = "0444";
+    };
+    sops.secrets."syncthing/gui_password" = {
+      sopsFile = ../../secrets/${config.my.host.name}.yaml;
+      owner = config.my.user.name;
+      group = "users";
+      mode = "0400";
+    };
+
     services.syncthing = {
       enable = true;
       user = config.my.user.name;
       configDir = "/home/${config.my.user.name}/.config/syncthing";
       dataDir = "/home/${config.my.user.name}";
+      key = config.sops.secrets."syncthing/key".path;
+      cert = config.sops.secrets."syncthing/cert".path;
+      guiPasswordFile = config.sops.secrets."syncthing/gui_password".path;
+      overrideDevices = false;
+      overrideFolders = false;
       settings.gui = {
-        apiKey = "big boys in paris";
+        user = "pignoblade";
       };
     };
 

@@ -124,6 +124,33 @@
               touch "$out"
             '';
 
+        # Guard against accidentally committing plaintext YAML under secrets/.
+        sops-encrypted-check =
+          pkgs.runCommand "check-sops-encrypted"
+            {
+              nativeBuildInputs = [ pkgs.gnugrep ];
+            }
+            ''
+              count=0
+              for f in ${../../secrets}/*.yaml; do
+                [ -f "$f" ] || continue
+                count=$((count + 1))
+                if ! grep -q '^sops:' "$f" || ! grep -q 'age:' "$f"; then
+                  echo "ERROR: $f is missing SOPS/age encryption metadata!" >&2
+                  exit 1
+                fi
+                if grep -qE 'BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY' "$f"; then
+                  echo "ERROR: $f contains a plaintext private key header!" >&2
+                  exit 1
+                fi
+              done
+              if [ "$count" -eq 0 ]; then
+                echo "ERROR: no secrets/*.yaml files found" >&2
+                exit 1
+              fi
+              touch "$out"
+            '';
+
         # Force-evaluate the nixos-laptop toplevel derivation path without
         # building the ~10 GB closure: the .drv path is written into $out
         # with its string context discarded, so the check output stays a

@@ -41,6 +41,7 @@
 
       # Dendritic feature modules
       config.flake.modules.nixos.core
+      config.flake.modules.nixos.secrets
       config.flake.modules.nixos.boot
       config.flake.modules.nixos.graphics
       config.flake.modules.nixos.hardware
@@ -69,6 +70,7 @@
             config.flake.modules.homeManager.profile-lenovo-legion-15iax11
             config.flake.modules.homeManager.suckless
             config.flake.modules.homeManager.core
+            config.flake.modules.homeManager.secrets
             config.flake.modules.homeManager.hardware
             config.flake.modules.homeManager.browsers
             config.flake.modules.homeManager.desktop

@@ -499,6 +499,7 @@
         "noctalia-greeter": "noctalia-greeter",
         "qylock": "qylock",
         "silentSDDM": "silentSDDM",
+        "sops-nix": "sops-nix",
         "umbriel": "umbriel",
         "wnpcli": "wnpcli",
         "xlibre-overlay": "xlibre-overlay"
@@ -521,6 +522,26 @@
       "original": {
         "owner": "uiriansan",
         "repo": "SilentSDDM",
+        "type": "github"
+      }
+    },
+    "sops-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796704025,
+        "narHash": "sha256-aE8NIdGrZ/b9c6htSyYU7kl9tEXyLayCduCYMewX1Yw=",
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "rev": "031cadb3ecf121a36c6808fd920bc7475e4215e7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "sops-nix",
         "type": "github"
       }
     },

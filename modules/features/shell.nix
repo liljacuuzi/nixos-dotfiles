@@ -1,9 +1,37 @@
 {
-  flake.modules.nixos.shell = { ... }:
+  flake.modules.nixos.shell = { config, ... }:
 
   {
     # Enable Zsh system-wide (registers in /etc/shells and sets up /etc/zshrc & /etc/zprofile)
     programs.zsh.enable = true;
+
+    # Ensure ~/.ssh exists with strict permissions before sops-install-secrets runs
+    systemd.tmpfiles.rules = [
+      "d /home/${config.my.user.name}/.ssh 0700 ${config.my.user.name} users -"
+    ];
+
+    # Declarative SSH private/secondary keys decrypted offline from secrets/common.yaml
+    sops.secrets."ssh/id_ed25519" = {
+      sopsFile = ../../secrets/common.yaml;
+      owner = config.my.user.name;
+      group = "users";
+      mode = "0600";
+      path = "/home/${config.my.user.name}/.ssh/id_ed25519";
+    };
+    sops.secrets."ssh/secondary_ed25519" = {
+      sopsFile = ../../secrets/common.yaml;
+      owner = config.my.user.name;
+      group = "users";
+      mode = "0600";
+      path = "/home/${config.my.user.name}/.ssh/id_ed25519_secondary";
+    };
+    sops.secrets."ssh/secondary_ed25519_pub" = {
+      sopsFile = ../../secrets/common.yaml;
+      owner = config.my.user.name;
+      group = "users";
+      mode = "0644";
+      path = "/home/${config.my.user.name}/.ssh/id_ed25519_secondary.pub";
+    };
   };
 
   flake.modules.homeManager.shell = { config, pkgs, ... }:
@@ -217,6 +245,8 @@
         if-shell '[ -f "$HOME/.cache/matugen/tmux-colors.conf" ]' 'source-file "$HOME/.cache/matugen/tmux-colors.conf"'
       '';
     };
+
+    home.file.".ssh/id_ed25519.pub".text = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ/B5pIvwRBgo1R+LnmwbJIevpm+zxfqQGIaMhSHUNio gurjotb81@gmail.com\n";
 
     programs.ssh = {
       enable = true;

@@ -1,7 +1,7 @@
 # System Core, Dendritic NixOS, Hardware & Power
 
 > **Master Router & Filing Rules:** [../model-setup.md](../model-setup.md)
-> **Owns:** `modules/flake/*`, `modules/options.nix`, `modules/profiles/*`, `modules/hosts/*`, `modules/features/{core,boot,graphics,power,hardware}.nix`
+> **Owns:** `modules/flake/*`, `modules/options.nix`, `modules/profiles/*`, `modules/hosts/*`, `modules/features/{core,secrets,boot,graphics,power,hardware}.nix`
 > **Scope:** Host identity, `my.*` options & hardware profiles (`cpu-intel`, `gpu-nvidia-prime`, `laptop`, `lenovo-legion-15iax11`, `oled`), passwordless `nrs` (`#$(hostname)`), CachyOS Attic cache, dendritic `flake-parts` + `import-tree` + `checks.nix`, Lenovo Legion OpenRGB, `btop` dual-GPU monitoring, and system-wide `EDITOR`/`VISUAL`.
 
 ---
@@ -14,6 +14,7 @@
 - **Obsidian (`modules/features/core.nix` HM):** Uses plain `pkgs.obsidian` (upstream Electron fix landed; old `electron_43` pin removed).
 - **Inverted Battery Service Stops:** Feature modules register battery-stopped services via `my.power.batteryStopSystemServices` / `my.power.batteryStopUserServices` (`modules/options.nix`), consumed by `battery-mode.service` in `modules/profiles/laptop.nix`.
 - **OLED HDR10 EDID Override (`EDO EF25QBA63.E`) & Umbriel Display Power:** `edp1-hdr-edid` lives in `modules/profiles/lenovo-legion-15iax11.nix`; `umbriel-display-power <ac|battery|sync>` lives in `modules/profiles/laptop.nix` and skips battery downgrade on desktop PCs with no ACPI `Mains` power supply.
+- **Declarative Secrets (`sops-nix`) & Reinstall Bootstrap:** NixOS-only `sops-nix` in `modules/features/secrets.nix` decrypts offline via `/var/lib/sops-nix/key.txt` (`sops.age.sshKeyPaths = [ ]`, `generateKey = false`) using a single personal classic X25519 `age` key (`age-keygen -pq=false`, backed up in Bitwarden Secure Note `nixos-sops-age-key`). On fresh installs, run `bash ~/nixos-dotfiles/scripts/secrets-init.sh --bw` (or interactive paste without `--bw`) before `nrs`. Keep all Wi-Fi SSIDs + credentials inside encrypted `wifi/env` (`wifi-psk-1..4`, `wifi-eap-1`), keep secondary SSH keys + `.pub` encrypted under generic names (`ssh/secondary_ed25519{,_pub}`), and always guard `syncthing-init.service` with `wantedBy = lib.mkForce [ ]` + `syncthing.wants = [ "syncthing-init.service" ]` in `profile-laptop` so `settings.gui.user` + `guiPasswordFile` never auto-start Syncthing at boot.
 
 ---
 
@@ -82,6 +83,12 @@
       - Verify equivalence before review/merge → chose **Option 1**: a `nix eval --json` semantic manifest diff (`/tmp/dendritic-verify.sh diff`) against a pre-migration baseline plus purity checks, with `nixos-rebuild test`-grade verification performed incrementally per extraction task.
       - Execution style: sequential Qwen4 runs via `qwen-executor` on branch `refactor/dendritic` (10 tasks: scaffold → feature extractions → legacy cleanup).
     - _User decisions:_ `flake.nix` becomes the thin sole root entry point (`flake-parts` + `vic/import-tree` auto-importing `./modules/`, ignoring `_`-prefixed files); legacy `configuration.nix`, `home.nix`, and `units-nix/` are deleted after their contents are absorbed into `modules/features/*.nix`; `specialArgs`/`extraSpecialArgs` are removed (inputs captured lexically); host wiring lives in `modules/hosts/nixos-laptop.nix` (`config.flake.modules.nixos.*` + `home-manager.users.smalldog.imports`); repo paths use Nix path literals (`../../config/...`), never `self + "/..."`.
+
+36. **Declarative Secrets (`sops-nix`) + Bitwarden `age` Bootstrap ([`59cdfe19`](conversation://59cdfe19-e31f-4b89-827f-30eee87dd500), 2026-12-24):**
+    - _Prompts:_
+      - _"for secrets.nix, what annoys me is that if i reinstall nixos from my github that doing the ssh key again sucks to do. Can you address this issue if possible if the solution is secure"_ → _"go with option A, im arleady using bitwardens password manager. do i need the cli tool for bitwarden to make this work better?"_
+      - _"also pull in wifi / syncthing / other secrets besdies tailscale right away. Summarize the design doc in chat"_ → _"go with recommened for all, but for 3 encrypt under a generic name"_ → _"lgtm"_ → _"go native"_.
+    - _User decisions:_ Single personal `age` master key backed up in Bitwarden Secure Note (`nixos-sops-age-key`) with offline `sops-nix` decryption; optional `--bw` mode in `secrets-init` for bare-TTY reinstalls; encrypt both Wi-Fi SSIDs and credentials under generic profile names (`wifi-psk-1..4`, `wifi-eap-1`); preserve Syncthing identity (`key`/`cert`) + declarative GUI login (`settings.gui.user` + `guiPasswordFile`) while keeping `syncthing-init` on-demand; encrypt secondary SSH private + `.pub` under generic names (`ssh/secondary_ed25519{,_pub}`); exclude Tailscale (90-day pre-auth key expiry) and OpenCode `auth.json` (keep `opencode auth login` writable), wiring `WEBUI_SECRET_KEY` for Open WebUI.
 
 ---
 
@@ -261,3 +268,24 @@
 - **`modules/features/noctalia.nix`:** Scoped `MOZ_ENABLE_WAYLAND = "1"` to `systemd.user.services.umbriel.environment`; added `general.xwayland_native_resolution = true`, `umbriel-display-power sync` to `general.autostart`, and `output."eDP-1".bit_depth = 10`.
 - **`modules/features/power.nix`:** Added `umbriel-display-power` script and wired it into `battery-mode.service` and `ac-mode.service`.
 - **`docs/superpowers/plans/2026-12-09-umbriel-display-hdr-power.md` _(new)_:** Implementation plan and diagnosis record.
+
+---
+
+### Part 36: Declarative Secrets (`sops-nix`) & Reinstall Bootstrap (`59cdfe19`)
+
+#### Design Philosophy & Decisions
+
+- **Single Master `age` Key & NixOS-Only `sops-nix`:** Using NixOS-level `sops-nix` as the sole decryption engine (`sops.age.keyFile = "/var/lib/sops-nix/key.txt"`, `sops.age.sshKeyPaths = [ ]`, `generateKey = false`) avoids Home Manager systemd user-service ordering races, works in a bare TTY during fresh NixOS installs, and avoids re-keying `.sops.yaml` after a disk wipe (when `/etc/ssh/ssh_host_ed25519_key` regenerates). `age-keygen -pq=false` (classic X25519) ensures compatibility with `sops-install-secrets` and keeps `.sops.yaml` concise.
+- **Inverted Secret Ownership & Privacy Hygiene:** Each feature owns its own `sops.secrets.*` declarations (`shell.nix` for SSH, `networking.nix` for Wi-Fi + Syncthing, `ai.nix` for Open WebUI). Wi-Fi profiles use generic IDs (`wifi-psk-1..4`, `wifi-eap-1`) with both `$WIFI_*_SSID` and passwords inside encrypted `secrets/common.yaml` (`wifi/env`) so home/campus SSIDs never leak to Git/WiGLE. Secondary SSH private + `.pub` keys are both encrypted under generic names (`ssh/secondary_ed25519{,_pub}` → `~/.ssh/id_ed25519_secondary{,.pub}`).
+- **On-Demand Syncthing Init Fix:** Setting `services.syncthing.settings.gui.user` + `guiPasswordFile` creates `syncthing-init.service` with `wantedBy = ["multi-user.target"]` and `requires = ["syncthing.service"]`, which would silently bypass `profile-laptop`'s `syncthing.wantedBy = lib.mkForce []`. Overriding `systemd.services.syncthing-init.wantedBy = lib.mkForce []` + `systemd.services.syncthing.wants = [ "syncthing-init.service" ]` keeps Syncthing strictly on-demand at boot while still applying GUI auth on `syncthing-start`, and `overrideDevices = false; overrideFolders = false;` protects web-UI-paired devices/folders.
+- **Zero-Trust Bootstrap & Automated Checks:** `scripts/secrets-init.sh` validates `AGE-SECRET-KEY-1...` (stripping `#` comments), enforces no-clobber without `--force`, supports `--bw` with an `EXIT` trap guaranteeing `bw lock`/`bw logout` even on error, verifies `sops -d` with automatic rollback on mismatch, and supports idempotent `--fix-git-remote`. `modules/flake/checks.nix` runs `secrets-init-test` and `sops-encrypted-check` on every `nix flake check`.
+
+#### Files Changed
+
+- **`flake.nix` / `flake.lock`:** Added `sops-nix` input (`github:Mic92/sops-nix`, follows `nixpkgs`).
+- **`.sops.yaml`, `secrets/common.yaml`, `secrets/nixos-laptop.yaml` _(new)_:** SOPS creation rules and `age`-encrypted portable/host secret bundles.
+- **`modules/features/secrets.nix` _(new)_ & `modules/hosts/nixos-laptop/default.nix`:** NixOS + HM `sops-nix` feature module and host wiring.
+- **`scripts/secrets-init.sh`, `scripts/test-secrets-init.sh` _(new)_ & `modules/flake/checks.nix`:** Bootstrap CLI, 34-assertion stub test suite (`secrets-init-test`), and `sops-encrypted-check`.
+- **`modules/features/shell.nix`:** `~/.ssh` tmpfiles rule, primary + encrypted secondary SSH `sops.secrets.*`, plaintext primary `id_ed25519.pub`.
+- **`modules/features/networking.nix` & `modules/profiles/laptop.nix`:** Encrypted `ensureProfiles` Wi-Fi (`wifi/env`), Syncthing `key`/`cert`/`guiPasswordFile`/`settings.gui.user` (plaintext `apiKey` removed), and on-demand `syncthing-init` override.
+- **`modules/features/ai.nix`:** Wired `ai/open-webui-env` (`WEBUI_SECRET_KEY`) to `services.open-webui.environmentFile`.

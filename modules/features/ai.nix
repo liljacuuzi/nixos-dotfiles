@@ -104,9 +104,16 @@
       package = pkgs.ollama-cuda;
     };
 
+    sops.secrets."ai/open-webui-env" = {
+      sopsFile = ../../secrets/common.yaml;
+      owner = "root";
+      mode = "0400";
+    };
+
     services.open-webui = {
       enable = true;
       port = 8080;
+      environmentFile = config.sops.secrets."ai/open-webui-env".path;
       environment = {
         # Wire Basalt's local OpenAI-compatible server directly into Open WebUI.
         # ENABLE_PERSISTENT_CONFIG=False ensures NixOS env vars apply even when an

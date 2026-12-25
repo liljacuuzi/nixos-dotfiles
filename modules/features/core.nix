@@ -64,6 +64,7 @@
         jq
         dua
         yt-dlp
+        rclone
         (python3.withPackages (ps: with ps; [
           numpy
           onnxruntime

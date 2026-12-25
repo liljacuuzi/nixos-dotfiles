@@ -103,7 +103,7 @@ if [ "$MODE" != "dark" ] && [ "$MODE" != "light" ]; then
 fi
 
 SCHEME="$SCHEME_OPT"
-if [ -z "$SCHEME" ] && [ -n "${WAYLAND_DISPLAY:-}" ] && pgrep -x noctalia >/dev/null 2>&1; then
+if [ -z "$SCHEME" ] && [ -n "${WAYLAND_DISPLAY:-}" ] && (pgrep -x noctalia >/dev/null 2>&1 || pgrep -x .noctalia-wrapp >/dev/null 2>&1); then
     # `noctalia msg color-scheme-get` prints "<source> <name>" (builtin,
     # wallpaper, community, or custom). Only the wallpaper generator scheme
     # maps to a Noctalia scheme name we persist.
@@ -238,6 +238,62 @@ fi
 
 echo "==> Updating Anki..."
 touch "$CACHE_DIR/anki-reload" 2>/dev/null || true
+
+echo "==> Updating Obsidian vaults..."
+OBSIDIAN_CSS="$CACHE_DIR/obsidian-matugen-colors.css"
+OBSIDIAN_JSON="$CONFIG_DIR/obsidian/obsidian.json"
+if [ -s "$OBSIDIAN_CSS" ] && [ -f "$OBSIDIAN_JSON" ] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$OBSIDIAN_JSON" "$OBSIDIAN_CSS" << 'PYEOF' 2>/dev/null || true
+import json, os, sys
+
+obsidian_json, src_css = sys.argv[1], sys.argv[2]
+try:
+    with open(obsidian_json, encoding="utf-8") as f:
+        data = json.load(f)
+except Exception:
+    sys.exit(0)
+
+vaults = data.get("vaults", {})
+if not isinstance(vaults, dict):
+    sys.exit(0)
+
+with open(src_css, "rb") as sf:
+    css_bytes = sf.read()
+
+for vault in vaults.values():
+    if not isinstance(vault, dict):
+        continue
+    vpath = vault.get("path")
+    if not vpath or not os.path.isdir(vpath):
+        continue
+    obs_dir = os.path.join(vpath, ".obsidian")
+    snippets_dir = os.path.join(obs_dir, "snippets")
+    os.makedirs(snippets_dir, exist_ok=True)
+    dst_css = os.path.join(snippets_dir, "matugen-colors.css")
+    # Write in-place so Obsidian's live CSS snippet watcher preserves its inode watch.
+    with open(dst_css, "wb") as df:
+        df.write(css_bytes)
+    appearance_path = os.path.join(obs_dir, "appearance.json")
+    try:
+        if os.path.isfile(appearance_path):
+            with open(appearance_path, encoding="utf-8") as af:
+                app = json.load(af)
+        else:
+            app = {}
+        if isinstance(app, dict):
+            snippets = app.get("enabledCssSnippets")
+            if not isinstance(snippets, list):
+                snippets = []
+            if "matugen-colors" not in snippets:
+                snippets.append("matugen-colors")
+                app["enabledCssSnippets"] = snippets
+                with open(appearance_path, "w", encoding="utf-8") as af:
+                    json.dump(app, af, indent=2)
+                    af.write("\n")
+    except Exception:
+        pass
+PYEOF
+fi
 
 # ------------------------------------------------------------------------------
 # X11-only reloads (STRICTLY guarded: never run when Wayland is active)

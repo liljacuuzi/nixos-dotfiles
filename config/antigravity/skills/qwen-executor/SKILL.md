@@ -8,13 +8,13 @@ description: >-
 
 # Qwen4 Sequential Executioner (T3 Code & `agy` CLI)
 
-Delegate implementation tasks sequentially from **Neon High (Gemini)** to local **Qwen4-35B-A3B** (`strata/qwen4-35b-a3b-heretic-v3`) via `qwen-task` (uses T3 Code threads when `t3 serve` is running, or headless `opencode run` when T3 Code is stopped).
+Delegate implementation tasks sequentially from **Neon High (Gemini)** to local **Qwen4-35B-A3B** (`basalt/qwen4-35b-a3b-unbound`) via `qwen-task` (uses T3 Code threads when `t3 serve` is running, or headless `opencode run` when T3 Code is stopped).
 
 ## Core Rules
 
 1. **Pre-flight health check:** Run `qwen-task health` first.
-   - If it fails because Strata is stopped (e.g., on battery), inform the user briefly and fall back cleanly to normal Gemini execution. If Strata tripped its 503/10-minute cooldown mid-plan, follow `recovery.md`.
-2. **Strictly sequential:** Never run more than one `qwen-task run` at a time (Strata serves one resident sequence behind a FIFO lock on an 8 GiB RTX 5060).
+   - If it fails because Basalt is stopped (e.g., on battery), inform the user briefly and fall back cleanly to normal Gemini execution. If Basalt tripped a 503/crash cooldown mid-plan, follow `recovery.md`.
+2. **Strictly sequential:** Never run more than one `qwen-task run` at a time (Basalt serves one slot on an 8 GiB RTX 5060).
 3. **Fresh Qwen4 per task:** Every implementation task gets a new `qwen-task run` so Qwen4 starts with a clean context.
 4. **No micromanaging:** `qwen-task run` blocks until finished and prints a compact JSON summary (`backend`, `id`, `exit_code`, `outcome`, `tokens`, `context_limit_ratio`, `status`, `reason`, `signals`, `error`, `reply`). Do not poll or narrate tool calls.
 5. **Gemini owns git on separate-branch plans:** Whenever the user asks to work on a separate git branch, **Gemini** runs every mutating git command—creating/switching to the branch before Task 1, writing commits after each task passes its light gate, and executing any requested merge or push at the end. Qwen4 leaves verified edits uncommitted and never runs `git checkout -b`/`switch`, `commit`, `merge`, or `push`.
@@ -77,8 +77,8 @@ Inspect the compact JSON summary returned by `qwen-task run`:
    - Run `git status --short` and `git diff` to verify scope, strict red-green verification, and high code quality (concise, idiomatic, no duplication or bloat).
    - If you spot obvious duplication or bloat, send one concise cleanup request (`qwen-task reply` or fresh `qwen-task run`, requiring green verification).
    - On a separate-branch plan, **Gemini** stages and commits the verified task edits with a clear commit message, then advances directly to the next task without pausing for the user.
-2. **Failure, help request, or warning (`exit_code != 0`, `status != "DONE"`, or `signals` includes `need_help` / `context_limit` / `too_hard` / `strata_cooldown` / `strata_context_400` / `nonzero_exit` / `parse_fallback`):**
-   - Read `recovery.md` in this skill directory and follow it (handles compact diagnosis, conditional `qwen-task restart-strata`, high-bar partial-edit audit, concise dead-ends handoff, 3-attempt context-limit cap → Gemini takeover, and `TOO_HARD` single-task takeover).
+2. **Failure, help request, or warning (`exit_code != 0`, `status != "DONE"`, or `signals` includes `need_help` / `context_limit` / `too_hard` / `basalt_cooldown` / `basalt_context_400` / `nonzero_exit` / `parse_fallback`):**
+   - Read `recovery.md` in this skill directory and follow it (handles compact diagnosis, conditional `qwen-task restart-basalt`, high-bar partial-edit audit, concise dead-ends handoff, 3-attempt context-limit cap → Gemini takeover, and `TOO_HARD` single-task takeover).
 
 ## When All Tasks Finish
 

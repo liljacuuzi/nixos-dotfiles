@@ -86,7 +86,16 @@ assert_file() {
 # ------------------------------------------------------------------------------
 # Isolated environment setup
 # ------------------------------------------------------------------------------
-mkdir -p "$XDG_STATE_HOME/noctalia" "$XDG_CACHE_HOME/matugen" "$TMP_HOME/bin"
+mkdir -p "$XDG_STATE_HOME/noctalia" "$XDG_CACHE_HOME/matugen" "$TMP_HOME/bin" \
+    "$XDG_CONFIG_HOME/obsidian" "$TMP_HOME/Documents/2026-2027_Term_1/.obsidian"
+cat > "$XDG_CONFIG_HOME/obsidian/obsidian.json" <<EOF
+{
+  "vaults": {
+    "live": {"path": "$TMP_HOME/Documents/2026-2027_Term_1", "ts": 1, "open": true},
+    "ghost": {"path": "$TMP_HOME/Documents/NonExistent_Vault", "ts": 2, "open": false}
+  }
+}
+EOF
 
 # Nix-generated CLI template config with /home/smalldog paths rewritten into
 # the isolated TMP_HOME (production default stays clean).
@@ -240,8 +249,24 @@ assert_contains 'data-theme="light"' "$(cat "$CACHE/firefox-homepage.html" 2>/de
 assert_contains "--matugen-color-scheme: light;" "$(cat "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" 2>/dev/null)" "s1_firefox_css_light"
 assert_file "$CACHE/tmux-colors.conf" "s1_rendered_tmux"
 assert_file "$XDG_CONFIG_HOME/matugen/generated/firefox_websites.css" "s1_rendered_firefox"
-OBSIDIAN_SNIPPET="$TMP_HOME/Documents/2026-2027 Term 1/.obsidian/snippets/matugen-colors.css"
+OBSIDIAN_CACHE="$CACHE/obsidian-matugen-colors.css"
+OBSIDIAN_SNIPPET="$TMP_HOME/Documents/2026-2027_Term_1/.obsidian/snippets/matugen-colors.css"
+OBSIDIAN_APPEARANCE="$TMP_HOME/Documents/2026-2027_Term_1/.obsidian/appearance.json"
+assert_file "$OBSIDIAN_CACHE" "s1_rendered_obsidian_cache"
 assert_file "$OBSIDIAN_SNIPPET" "s1_rendered_obsidian"
+if cmp -s "$OBSIDIAN_CACHE" "$OBSIDIAN_SNIPPET"; then
+    PASS=$((PASS + 1))
+else
+    echo "FAIL [s1_obsidian_vault_matches_cache]: vault snippet differs from rendered cache" >&2
+    FAIL=$((FAIL + 1))
+fi
+assert_contains '"matugen-colors"' "$(cat "$OBSIDIAN_APPEARANCE" 2>/dev/null)" "s1_obsidian_snippet_enabled"
+if [ -e "$TMP_HOME/Documents/NonExistent_Vault" ]; then
+    echo "FAIL [s1_no_ghost_obsidian_vault]: non-existent vault dir was created" >&2
+    FAIL=$((FAIL + 1))
+else
+    PASS=$((PASS + 1))
+fi
 assert_file "$TMP_HOME/.local/share/Steam/millennium/themes/Material-Theme/css/main/colors/matugen.css" "s1_rendered_steam"
 
 # Material You (M3) templates all render non-empty in the light pass.

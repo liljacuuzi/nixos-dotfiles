@@ -1,5 +1,5 @@
 @-moz-document domain("youtube.com") {
-    :root, [dark], html[dark], html, ytd-app {
+    :root, [dark], html[dark], [light], html[light], html, ytd-app {
         color-scheme: var(--matugen-color-scheme, dark) !important;
 
         --yt-spec-base-background: var(--background) !important;
@@ -40,11 +40,16 @@
         --t2d807bb79e75606d: var(--primary) !important;
         --t6216186c28b3834b: var(--on_primary) !important;
         --t617db776af0de196: var(--primary) !important;
-        --t08a7c6c176cbc5c2: var(--surface_container) !important;
+        --t08a7c6c176cbc5c2: var(--surface_container_high) !important;
         --ta889dfda9605a358: var(--surface) !important;
         --t3e41d7b17b187f69: var(--surface) !important;
         --t4a6da19e16bf221a: var(--on_surface_variant) !important;
         --t518e925f61bdcb91: var(--surface_container) !important;
+        --t7f4f2c6d54836ce0: var(--surface_container_high) !important;
+        --t416e5931fc464589: var(--surface_container_highest) !important;
+        --tf3fc855af2285f5f: var(--outline_variant) !important;
+        --tffc2fd3a644f6275: var(--on_surface) !important;
+        --t285d1cbb17921f77: var(--on_surface) !important;
     }
 
     /* Core surfaces (scoped to ytd-app so music.youtube.com keeps its own layout rules) */
@@ -106,11 +111,13 @@
         color: var(--on_primary_container) !important;
     }
 
-    /* Search Bar & Autocomplete Dropdown */
-    .ytSearchboxComponentInputBox {
+    /* Search Bar & Autocomplete Dropdown (Classic + Unified / Ask YouTube) */
+    .ytSearchboxComponentInputBox,
+    .ytSearchboxComponentInputBoxDark {
         background-color: var(--surface_container) !important;
         color: var(--on_surface) !important;
         border-color: var(--outline_variant) !important;
+        box-shadow: none !important;
     }
 
     .ytSearchboxComponentInputBox input,
@@ -118,22 +125,110 @@
         color: var(--on_surface) !important;
     }
 
-    .ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus {
+    .ytSearchboxComponentInput::placeholder {
+        color: var(--on_surface_variant) !important;
+    }
+
+    .ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus,
+    .ytSearchboxComponentInputBoxDark.ytSearchboxComponentInputBoxHasFocus {
         border-color: var(--primary) !important;
     }
 
-    .ytSearchboxComponentSearchButton {
+    /* Unified / Ask YouTube Searchbox: outer focused card, inner unified pill, and actions */
+    .ytSearchboxComponentInputWrapperIsFocused {
+        background-color: var(--surface_container_high) !important;
+        border-color: var(--outline_variant) !important;
+    }
+
+    .ytSearchboxComponentInputContainerUnified,
+    .ytSearchboxComponentInputContainerIsFocused.ytSearchboxComponentInputContainerUnified {
+        background-color: var(--surface_container) !important;
+        color: var(--on_surface) !important;
+        border: 1px solid var(--outline_variant) !important;
+        border-radius: 28px !important;
+    }
+
+    .ytSearchboxComponentInputContainerIsFocused.ytSearchboxComponentInputContainerUnified {
+        border-color: var(--primary) !important;
+    }
+
+    .ytSearchboxComponentInputBoxUnified:hover {
+        background-color: var(--surface_container_high) !important;
+    }
+
+    /* Focused Unified InputBox must stay transparent inside its unified container (no split-pill seam) */
+    .ytSearchboxComponentInputBox.ytSearchboxComponentInputBoxHasFocus.ytSearchboxComponentInputBoxUnified,
+    .ytSearchboxComponentInputBoxDark.ytSearchboxComponentInputBoxHasFocus.ytSearchboxComponentInputBoxUnified {
+        background-color: transparent !important;
+        border: 0 !important;
+        box-shadow: none !important;
+    }
+
+    /* Action buttons inside Unified Searchbox ("Ask YouTube" pill + search/clear icons) */
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextOutline,
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextTonal {
+        background-color: var(--secondary_container) !important;
+        color: var(--on_secondary_container) !important;
+        border-color: var(--outline_variant) !important;
+    }
+
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextOutline:hover,
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextTonal:hover {
+        background-color: var(--primary_container) !important;
+        color: var(--on_primary_container) !important;
+        border-color: var(--primary) !important;
+    }
+
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextFilled {
+        background-color: var(--primary) !important;
+        color: var(--on_primary) !important;
+    }
+
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextText,
+    .ytSearchboxComponentDesktop .ytSearchboxComponentClearButton {
+        background-color: transparent !important;
+        color: var(--on_surface) !important;
+    }
+
+    .ytSearchboxComponentActions .ytSpecButtonShapeNextText:hover,
+    .ytSearchboxComponentDesktop .ytSearchboxComponentClearButton:hover {
+        background-color: var(--surface_container_highest) !important;
+    }
+
+    #voice-search-button.ytd-masthead {
+        background-color: var(--surface_container) !important;
+        color: var(--on_surface) !important;
+    }
+
+    #voice-search-button.ytd-masthead:hover {
+        background-color: var(--surface_container_high) !important;
+    }
+
+    .ytSearchboxComponentSearchButton,
+    .ytSearchboxComponentSearchButtonDark {
         background-color: var(--primary) !important;
         color: var(--on_primary) !important;
         border-color: var(--primary) !important;
     }
 
+    .ytSearchboxComponentSearchButton:hover,
+    .ytSearchboxComponentSearchButtonDark:hover {
+        background-color: var(--primary_fixed_dim) !important;
+        border-color: var(--primary_fixed_dim) !important;
+    }
+
     .ytSearchboxComponentSuggestionsContainer,
+    .ytSearchboxComponentSuggestionsContainerUnified,
+    .ytSearchboxComponentSuggestionsContainerShowMoreButtonContainer,
     .sbdd_b,
     .sbsb_a {
         background-color: var(--surface_container_high) !important;
         color: var(--on_surface) !important;
         border-color: var(--outline_variant) !important;
+    }
+
+    .ytSearchboxComponentSuggestionsHeader {
+        color: var(--on_surface_variant) !important;
     }
 
     .ytSearchboxComponentSuggestion:hover,
@@ -210,23 +305,29 @@
     }
 
     ytd-button-renderer.style-primary .yt-spec-button-shape-next--filled,
-    .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled {
+    .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled,
+    ytd-button-renderer.style-primary .ytSpecButtonShapeNextFilled,
+    .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextFilled {
         background-color: var(--primary) !important;
         color: var(--on_primary) !important;
     }
 
     ytd-button-renderer.style-primary:hover .yt-spec-button-shape-next--filled,
-    .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled:hover {
+    .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--filled:hover,
+    ytd-button-renderer.style-primary:hover .ytSpecButtonShapeNextFilled,
+    .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextFilled:hover {
         background-color: var(--primary_fixed_dim) !important;
     }
 
     .yt-spec-button-shape-next--tonal,
+    .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal,
     .yt-spec-touch-feedback-shape--touch-response .yt-spec-touch-feedback-shape__fill {
         background-color: var(--secondary_container) !important;
         color: var(--on_secondary_container) !important;
     }
 
     .yt-spec-button-shape-next--tonal:hover,
+    .ytSpecButtonShapeNextMono.ytSpecButtonShapeNextTonal:hover,
     .yt-spec-touch-feedback-shape--touch-response .yt-spec-touch-feedback-shape__fill:hover {
         background-color: var(--secondary_fixed_dim) !important;
         color: var(--on_secondary_fixed_variant) !important;

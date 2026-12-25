@@ -120,7 +120,7 @@
         };
         Obsidian = {
           input_path = "${templatesDir}/obsidian-minimal-matugen-colors.css";
-          output_path = "${builtins.head config.my.theming.obsidianVaultPaths}/.obsidian/snippets/matugen-colors.css";
+          output_path = "~/.cache/matugen/obsidian-matugen-colors.css";
         };
         anki_qt = {
           input_path = "${templatesDir}/anki-qt.qss";

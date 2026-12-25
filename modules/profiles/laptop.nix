@@ -233,7 +233,7 @@
       systemd.services.tailscaled-set.wantedBy = lib.mkForce [ ];
       systemd.services.syncthing.wantedBy = lib.mkForce [ ];
       systemd.services.cups.wantedBy = lib.mkForce [ ];
-      systemd.services.strata.wantedBy = lib.mkForce [ ];
+      systemd.services.basalt.wantedBy = lib.mkForce [ ];
       systemd.services.ollama.wantedBy = lib.mkForce [ ];
       systemd.services.open-webui.wantedBy = lib.mkForce [ ];
       systemd.sockets.cups.wantedBy = lib.mkForce [ ];

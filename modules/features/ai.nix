@@ -4,160 +4,97 @@
   flake.modules.nixos.ai = { lib, config, pkgs, ... }:
 
   let
-    strataModelDir = "/home/${config.my.user.name}/.local/share/strata/models/qwen4-35b-a3b-heretic-v3";
-    strataTrunkPath = "${strataModelDir}/qwen4-heretic-v3-ud-iq4_xs-trunk40.gguf";
-    strataPackDir = "${strataModelDir}/pack";
-    strataProfilePath = "${strataModelDir}/expert-profile-40x256.bin";
-    strataPlePath = "${strataModelDir}/Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00002-of-00002.gguf";
-    strataMmprojPath = "${strataModelDir}/mmproj-Qwen4-35B-A3B-BF16.gguf";
-    strataMtpDir = "${strataModelDir}/mtp-rt-blk40";
+    basaltModelPath = "/home/${config.my.user.name}/.local/share/basalt/models/qwen4-35b-a3b-unbound/Qwen4-35B-A3B-Unbound-NVFP4-PLE-Q8_0.basalt";
 
-    strata-q4-lite = pkgs.stdenv.mkDerivation {
-      pname = "strata-q4-lite";
-      version = "0.1.84";
+    basaltPython = pkgs.python312.withPackages (ps: with ps; [
+      jinja2
+      markupsafe
+      numpy
+      pillow
+      psutil
+      pypdf
+      pyyaml
+      regex
+      tqdm
+    ]);
+
+    basalt = pkgs.stdenv.mkDerivation {
+      pname = "basalt";
+      version = "0.11.0";
 
       src = pkgs.fetchurl {
-        url = "https://github.com/Niko1221/Strata/releases/download/v0.2.34/strata-q4-lite-0.1.84-linux-x86_64-cuda-cuda13.tar.gz";
-        hash = "sha256-OvFE721Y8ailen9KSm9gBxaFgVhxVwCmHjLn3b8pMWM=";
+        url = "https://github.com/jesdga95/basalt/releases/download/v0.11.0/basalt-v0.11.0-linux-x64.tar.gz";
+        hash = "sha256-OTJQ0MIOd+ZIZ/se3BG5cD1dMdTqEpNDtQAHBRWFT9w=";
       };
-
-      sourceRoot = ".";
 
       nativeBuildInputs = [
         pkgs.autoPatchelfHook
         pkgs.addDriverRunpath
+        pkgs.makeWrapper
       ];
 
       buildInputs = [
         pkgs.stdenv.cc.cc.lib
+        pkgs.cudaPackages.libcublas
       ];
 
       # libcuda.so.1 is supplied at runtime by the NVIDIA driver via /run/opengl-driver/lib
       autoPatchelfIgnoreMissingDeps = [ "libcuda.so.1" ];
 
-      installPhase = ''
-        runHook preInstall
-        mkdir -p "$out/lib/strata-q4-lite" "$out/bin"
-        cp -a BUILD.json engine-component.json SYSTEM-LIBS.txt \
-          libcublas.so.13 libcublasLt.so.13 libcudart.so.13 \
-          strata strata-vision \
-          "$out/lib/strata-q4-lite/"
-        chmod +x "$out/lib/strata-q4-lite/strata" \
-          "$out/lib/strata-q4-lite/strata-vision"
-        ln -s "$out/lib/strata-q4-lite/strata" "$out/bin/strata-engine"
-        runHook postInstall
-      '';
-
-      postFixup = ''
-        for f in strata strata-vision \
-                 libcublas.so.13 libcublasLt.so.13 libcudart.so.13; do
-          addDriverRunpath "$out/lib/strata-q4-lite/$f"
-        done
-      '';
-    };
-
-    strataPython = pkgs.python312.withPackages (ps: with ps; [
-      jinja2
-      numpy
-      pillow
-      psutil
-      pyyaml
-      regex
-      requests
-      tqdm
-      zstandard
-    ]);
-
-    strata-control = pkgs.stdenv.mkDerivation {
-      pname = "strata-control";
-      version = "0.1.85";
-
-      src = pkgs.fetchurl {
-        url = "https://github.com/Niko1221/Strata/releases/download/v0.2.35/strata-control-0.1.85-linux-x86_64.tar.gz";
-        hash = "sha256-vUh1eZ81u6DJoymSrWqj8UJIRTqDlinN/tUasXwjtRs=";
-      };
-
-      sourceRoot = ".";
       dontConfigure = true;
       dontBuild = true;
 
       installPhase = ''
         runHook preInstall
-        mkdir -p "$out/share/strata-control" "$out/bin"
-        cp -a serve strata_control strata_cli tools data third_party VERSION COMMIT BUNDLE.json \
-          "$out/share/strata-control/"
-        printf '%s\n' \
-          '#!${pkgs.bash}/bin/bash' \
-          "export PYTHONPATH=\"$out/share/strata-control:$out/share/strata-control/tools:$out/share/strata-control/third_party/strata-gguf-py\''${PYTHONPATH:+:\$PYTHONPATH}\"" \
-          "exec ${strataPython}/bin/python3 \"$out/share/strata-control/serve/server.py\" \"\$@\"" \
-          > "$out/bin/strata-server"
-        printf '%s\n' \
-          '#!${pkgs.bash}/bin/bash' \
-          "export PYTHONPATH=\"$out/share/strata-control:$out/share/strata-control/tools:$out/share/strata-control/third_party/strata-gguf-py\''${PYTHONPATH:+:\$PYTHONPATH}\"" \
-          "exec ${strataPython}/bin/python3 \"$out/share/strata-control/tools/strata_tokenizer.py\" \"\$@\"" \
-          > "$out/bin/strata-extract-tokenizer"
-        chmod +x "$out/bin/strata-server" "$out/bin/strata-extract-tokenizer"
+        mkdir -p "$out/share/basalt" "$out/bin"
+        cp -a bin data docs serve tools pyproject.toml uv.lock LICENSE THIRD_PARTY_LICENSES "$out/share/basalt/"
+        chmod +x \
+          "$out/share/basalt/bin/basalt" \
+          "$out/share/basalt/bin/basalt-bench" \
+          "$out/share/basalt/bin/basalt-device" \
+          "$out/share/basalt/bin/basalt-vision"
         runHook postInstall
+      '';
+
+      postFixup = ''
+        for f in basalt basalt-bench basalt-device basalt-vision; do
+          addDriverRunpath "$out/share/basalt/bin/$f"
+          makeWrapper "$out/share/basalt/bin/$f" "$out/bin/$f" \
+            --prefix LD_LIBRARY_PATH : "${lib.getLib pkgs.cudaPackages.libcublas}/lib:/run/opengl-driver/lib"
+        done
       '';
     };
 
-    # Optimized for RTX 5060 Laptop (8 GB VRAM) + 30.8 GiB RAM (<= 26 GB total cap)
-    # running OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v3-GGUF (UD-IQ4_XS split, 2026-12-07 MTP):
-    # - trunk40.gguf (19 GiB) + pack/ (native_experts.txt for AVX2 CPUs) + calibrated 40x256 STRP profile
-    # - 00002-of-00002.gguf (10.7 GiB PLE n-gram table) streamed from NVMe via --ple-gguf
-    # - --max-context 204800 (200K context) + --kv int8 (KL 0.0070 vs fp16, superior intelligence to q4_0)
-    #   + --kv-grow (allocates KV VRAM only for active cells, leaving maximum VRAM for hot experts
-    #   and saving ~2.1 GiB system RAM vs --kv-resident while keeping 16K decode faster)
-    # - --mtp mtp-rt-blk40 --spec 3 --spec-min-p 0.5 (lossless 2026-12-07 MTP speculative decoding, ~100 tok/s)
-    # - --ram-keep-gib 5 guarantees >= 5 GiB free RAM (<= 25.8 GiB used out of 30.8 GiB)
-    # - --vision + CPU elastic strata-vision for Koharu manga translation & Open WebUI image input
-    # - model_name must not be bare "qwen4-35b-a3b" (which Strata maps to the .strata Compact tier)
-    strataConfig = pkgs.writeText "strata-qwen4.json" (builtins.toJSON {
-      arch = "qwen4exp_q4_lite";
-      backend = "cuda";
-      model_name = "qwen4-35b-a3b-heretic-v3";
-      mtp = true;
-      exe = "${strata-q4-lite}/lib/strata-q4-lite/strata";
-      tokenizer = "${strataPackDir}/tokenizer";
-      vision = {
-        exe = "${strata-q4-lite}/lib/strata-q4-lite/strata-vision";
-        mmproj = strataMmprojPath;
-        model = strataTrunkPath;
-        gpu = false;
-        elastic = true;
-        max_tokens = 512;
+    # Optimized for RTX 5060 Laptop (8 GB VRAM, Blackwell sm_120) + 30.8 GiB RAM (<= 26 GiB total cap)
+    # running nokeepai/Qwen4-35B-A3B-Unbound-Basalt v2.0 (NVFP4-PLE-Q8_0, 41.56 GiB):
+    # - NVFP4 routed experts (16.88 GiB) split across VRAM (~3.7 GiB hot experts) & RAM (~13.2 GiB complement)
+    # - Q8_0 PLE n-gram table streamed from NVMe via ple-io=direct (0 GiB RAM/VRAM)
+    # - Elastic KV pool (kv-pool=true) up to 204800 (200K) context with kv=int8 (near-FP16 fidelity)
+    # - Native DFlash 2 block drafter (default on single card) + 2026-12-07 MTP bundled inside pack
+    # - resident-budget-gib=14 + ram-reserve-mib=3072 + checkpoint-pool-mib=512 fits 100% of spilled experts
+    #   in RAM (0 on SSD) without over-pinning duplicate prompt-path copies, keeping total RAM <= 26 GiB
+    # - CPU vision (vision=cpu via basalt-vision) keeps idle/text VRAM overhead at zero
+    basaltConfig = pkgs.writeText "basalt-qwen4.json" (builtins.toJSON {
+      version = 2;
+      server = {
+        host = "127.0.0.1";
+        port = 8081;
       };
-      args = [
-        "--pack"
-        strataPackDir
-        "--native"
-        strataTrunkPath
-        "--native-dense-gguf"
-        strataTrunkPath
-        "--ple-gguf"
-        strataPlePath
-        "--expert-profile"
-        strataProfilePath
-        "--expert-cache"
-        "auto"
-        "--vram-reserve-mib"
-        "512"
-        "--max-context"
-        "204800"
-        "--kv"
-        "int8"
-        "--kv-grow"
-        "--ram-keep-gib"
-        "5"
-        "--mtp"
-        strataMtpDir
-        "--spec"
-        "3"
-        "--spec-min-p"
-        "0.5"
-        "--prefill"
-        "4096"
-        "--vision"
+      models = [
+        {
+          model = basaltModelPath;
+          alias = "qwen4-35b-a3b-unbound";
+          gpu = 0;
+          kv = "int8";
+          "kv-pool" = true;
+          "max-context" = 204800;
+          "ple-io" = "direct";
+          vision = "cpu";
+          "vision-exe" = "${basalt}/share/basalt/bin/basalt-vision";
+          "resident-budget-gib" = 14;
+          "ram-reserve-mib" = 3072;
+          "checkpoint-pool-mib" = 512;
+        }
       ];
     });
   in
@@ -171,61 +108,61 @@
       enable = true;
       port = 8080;
       environment = {
-        # Wire Strata's local OpenAI-compatible server directly into Open WebUI.
+        # Wire Basalt's local OpenAI-compatible server directly into Open WebUI.
         # ENABLE_PERSISTENT_CONFIG=False ensures NixOS env vars apply even when an
         # existing /var/lib/open-webui database is present.
         ENABLE_PERSISTENT_CONFIG = "False";
         ENABLE_OPENAI_API = "True";
         OPENAI_API_BASE_URL = "http://127.0.0.1:8081/v1";
-        OPENAI_API_KEY = "strata-local";
+        OPENAI_API_KEY = "basalt-local";
       };
     };
 
-    # On-demand Strata MoE inference server (Qwen4-35B-A3B Heretic v3 UD-IQ4_XS).
-    # Shared by Open WebUI (:8080) and Koharu's OpenAI-compatible custom endpoint (:8081/v1).
+    # On-demand Basalt MoE inference server (Qwen4-35B-A3B Unbound v2.0 NVFP4 + Q8_0 PLE).
+    # Shared by Open WebUI (:8080), OpenCode/T3 Code, qwen-task, and Koharu (:8081/v1).
     # Start manually alongside Open WebUI when needed:
-    #   sudo systemctl start strata open-webui
-    systemd.services.strata = {
-      description = "Strata local LLM server (Qwen4-35B-A3B Heretic v3)";
+    #   sudo systemctl start basalt open-webui
+    systemd.services.basalt = {
+      description = "Basalt local LLM server (Qwen4-35B-A3B Unbound v2.0)";
       after = [ "network.target" ];
       serviceConfig = {
         Type = "simple";
         User = config.my.user.name;
         Group = "users";
-        StateDirectory = "strata";
-        WorkingDirectory = "/var/lib/strata";
-        Environment = [ "LD_LIBRARY_PATH=/run/opengl-driver/lib" ];
-        ExecStartPre = pkgs.writeShellScript "strata-check-qwen4" ''
+        StateDirectory = "basalt";
+        WorkingDirectory = "/var/lib/basalt";
+        Environment = [
+          "LD_LIBRARY_PATH=${lib.getLib pkgs.cudaPackages.libcublas}/lib:/run/opengl-driver/lib"
+        ];
+        ExecStartPre = pkgs.writeShellScript "basalt-check-qwen4" ''
           set -euo pipefail
-          for f in "${strataTrunkPath}" "${strataPlePath}" "${strataMmprojPath}" "${strataProfilePath}" "${strataPackDir}/native_experts.txt" "${strataPackDir}/tokenizer/vocab.json" "${strataMtpDir}/experts.bin" "${strataMtpDir}/dense.bin"; do
-            if [ ! -f "$f" ]; then
-              echo "strata: required Qwen4 file not found at $f" >&2
-              exit 1
-            fi
-          done
+          if [ ! -f "${basaltModelPath}" ]; then
+            echo "basalt: required Qwen4 pack not found at ${basaltModelPath}" >&2
+            exit 1
+          fi
+          install -m 0644 "${basaltConfig}" /var/lib/basalt/basalt-qwen4.json
         '';
-        ExecStart = "${strata-control}/bin/strata-server --engine strata --config ${strataConfig} --host 127.0.0.1 --port 8081 --no-api-key";
+        ExecStart = "${basalt}/bin/basalt serve --config /var/lib/basalt/basalt-qwen4.json --python ${basaltPython}/bin/python3";
         Restart = "on-failure";
         RestartSec = "5s";
       };
     };
 
     environment.systemPackages = [
-      strata-q4-lite
-      strata-control
+      basalt
     ];
 
     # Don't start these at boot: CUDA init pins the dGPU's PCIe link in D0 even
     # with no model loaded (upstream: ollama#8591). The wantedBy overrides live
     # in flake.modules.nixos.profile-laptop; start them manually when needed:
-    #   sudo systemctl start strata open-webui
+    #   sudo systemctl start basalt open-webui
     # (or `sudo systemctl start ollama open-webui` for Ollama models)
 
     # battery-mode stops these when unplugged (system services + the on-demand
     # user-level daemons defined further down in this module)
     my.power.batteryStopSystemServices = [
       "ollama.service"
-      "strata.service"
+      "basalt.service"
       "open-webui.service"
     ];
     my.power.batteryStopUserServices = [
@@ -234,14 +171,14 @@
       "t3code.service"
     ];
 
-    # Allow qwen-task restart-strata to recover from Strata's 10-minute crash-loop /
-    # fatal-GPU circuit breaker (HTTP 503) without prompting for a sudo password.
+    # Allow qwen-task restart-basalt to recover from Basalt engine stalls / fatal GPU
+    # errors without prompting for a sudo password.
     security.sudo.extraRules = [
       {
         users = [ config.my.user.name ];
         commands = [
           {
-            command = "/run/current-system/sw/bin/systemctl restart strata.service";
+            command = "/run/current-system/sw/bin/systemctl restart basalt.service";
             options = [ "NOPASSWD" ];
           }
         ];
@@ -372,7 +309,7 @@
       recursive = true;
     };
 
-    # Declarative OpenCode configuration wiring local Strata (Qwen4-35B-A3B Heretic v3, 200K context).
+    # Declarative OpenCode configuration wiring local Basalt (Qwen4-35B-A3B Unbound v2.0, 200K context).
     # OpenRouter is configured imperatively via `opencode auth login` (saved in ~/.local/share/opencode/auth.json)
     # so API keys never enter Git or /nix/store.
     xdg.configFile."opencode/opencode.json".text = builtins.toJSON {
@@ -381,16 +318,16 @@
         "${config.home.homeDirectory}/.gemini/config/plugins/browse/skills"
       ];
       provider = {
-        strata = {
+        basalt = {
           npm = "@ai-sdk/openai-compatible";
-          name = "Strata (Local Qwen4)";
+          name = "Basalt (Local Qwen4)";
           options = {
             baseURL = "http://127.0.0.1:8081/v1";
-            apiKey = "strata-local";
+            apiKey = "basalt-local";
           };
           models = {
-            "qwen4-35b-a3b-heretic-v3" = {
-              name = "Qwen4-35B-A3B Heretic v3 (Local)";
+            "qwen4-35b-a3b-unbound" = {
+              name = "Qwen4-35B-A3B Unbound v2.0 (Local)";
               limit = {
                 context = 204800;
                 output = 65536;

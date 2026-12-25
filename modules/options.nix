@@ -116,7 +116,7 @@ let
         theming.obsidianVaultPaths = mkOption {
           type = types.listOf types.str;
           default = inheritOs [ "theming" "obsidianVaultPaths" ]
-            [ "/home/smalldog/Documents/2026-2027 Term 1" ];
+            [ "/home/smalldog/Documents/2026-2027_Term_1" ];
           description = "Obsidian vaults to scan for notes.";
         };
       };

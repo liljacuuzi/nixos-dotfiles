@@ -1,46 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-STRATA_URL="${STRATA_URL:-http://127.0.0.1:8081}"
+BASALT_URL="${BASALT_URL:-http://127.0.0.1:8081}"
 T3CODE_HOME="${T3CODE_HOME:-$HOME/.t3}"
 QWEN_PROVIDER="${QWEN_PROVIDER:-opencode}"
-QWEN_MODEL="${QWEN_MODEL:-strata/qwen4-35b-a3b-heretic-v3}"
+QWEN_MODEL="${QWEN_MODEL:-basalt/qwen4-35b-a3b-unbound}"
 QWEN_CONTEXT_LIMIT="${QWEN_CONTEXT_LIMIT:-204800}"
 SUDO_BIN="${SUDO_BIN:-/run/wrappers/bin/sudo}"
 SYSTEMCTL_BIN="${SYSTEMCTL_BIN:-/run/current-system/sw/bin/systemctl}"
-STRATA_WAIT_TIMEOUT_S="${STRATA_WAIT_TIMEOUT_S:-180}"
-STRATA_POLL_INTERVAL_S="${STRATA_POLL_INTERVAL_S:-2}"
+BASALT_WAIT_TIMEOUT_S="${BASALT_WAIT_TIMEOUT_S:-180}"
+BASALT_POLL_INTERVAL_S="${BASALT_POLL_INTERVAL_S:-2}"
 
 usage() {
   cat >&2 <<'EOF'
 Usage:
   qwen-task health
-  qwen-task restart-strata
+  qwen-task restart-basalt
   qwen-task run --project <path> [--title <title>] <message | ->
   qwen-task reply <thread-or-session-id> <message | ->
   qwen-task show <thread-or-session-id> [messages]
 EOF
 }
 
-check_strata() {
-  local strata_json status loaded model
+check_basalt() {
+  local resp http_code basalt_json status loaded model
 
-  if ! strata_json="$(curl -fsS --max-time 3 "${STRATA_URL}/health" 2>/dev/null)"; then
-    echo "qwen-task: Strata server unreachable at ${STRATA_URL}/health (start strata.service first)" >&2
+  if ! resp="$(curl -sS --max-time 3 -w '\n%{http_code}' "${BASALT_URL}/health" 2>/dev/null)"; then
+    echo "qwen-task: Basalt server unreachable at ${BASALT_URL}/health (start basalt.service first)" >&2
     return 1
   fi
 
-  status="$(printf '%s' "$strata_json" | jq -r '.status // empty' 2>/dev/null || true)"
-  loaded="$(printf '%s' "$strata_json" | jq -r '.loaded // false' 2>/dev/null || true)"
-  model="$(printf '%s' "$strata_json" | jq -r '.model // "unknown"' 2>/dev/null || true)"
+  http_code="${resp##*$'\n'}"
+  basalt_json="${resp%$'\n'*}"
+
+  status="$(printf '%s' "$basalt_json" | jq -r '.status // empty' 2>/dev/null || true)"
+  loaded="$(printf '%s' "$basalt_json" | jq -r '.loaded // false' 2>/dev/null || true)"
+  model="$(printf '%s' "$basalt_json" | jq -r '.model // "unknown"' 2>/dev/null || true)"
 
   if [ "$status" != "ok" ]; then
-    echo "qwen-task: Strata health status is '${status:-unknown}' (expected 'ok')" >&2
+    echo "qwen-task: Basalt health status is '${status:-http-${http_code}}' (expected 'ok')" >&2
+    return 1
+  fi
+
+  if [ "$http_code" != "200" ]; then
+    echo "qwen-task: Basalt health HTTP status is '${http_code}' (expected '200')" >&2
     return 1
   fi
 
   if [ "$loaded" != "true" ]; then
-    echo "qwen-task: Strata model '${model}' is not loaded yet (loaded=${loaded})" >&2
+    echo "qwen-task: Basalt model '${model}' is not loaded yet (loaded=${loaded})" >&2
     return 1
   fi
 
@@ -66,26 +74,26 @@ t3_origin_if_running() {
 
 check_health() {
   local model origin
-  model="$(check_strata)"
+  model="$(check_basalt)"
 
   if origin="$(t3_origin_if_running)"; then
     jq -nc \
-      --arg strata "ok" \
+      --arg basalt "ok" \
       --arg model "$model" \
       --arg backend "t3" \
       --arg t3 "ok" \
       --arg origin "$origin" \
-      '{strata: $strata, model: $model, backend: $backend, t3: $t3, origin: $origin}'
+      '{basalt: $basalt, model: $model, backend: $backend, t3: $t3, origin: $origin}'
     return 0
   fi
 
   if command -v opencode >/dev/null 2>&1; then
     jq -nc \
-      --arg strata "ok" \
+      --arg basalt "ok" \
       --arg model "$model" \
       --arg backend "opencode" \
       --arg t3 "stopped" \
-      '{strata: $strata, model: $model, backend: $backend, t3: $t3}'
+      '{basalt: $basalt, model: $model, backend: $backend, t3: $t3}'
     return 0
   fi
 
@@ -221,9 +229,9 @@ summarize_run_output() {
     (if ($rc == 0 and $reply_status == "DONE") then ($error // "")
      else (($error // "") + "\n" + $reply) end) as $haystack |
 
-    ((($haystack | test("(\\b503\\b|fatal error|stopped [0-9]+ times|quarantine)"; "i"))
-      and ($haystack | test("(10[ \\t]*min|ten[ \\t]*min|minutes|not started again|quarantine|cooldown|still releasing)"; "i")))
-     or ($haystack | test("Strata is still releasing GPU/RAM"; "i"))) as $is_cooldown |
+    ((($haystack | test("(\\b503\\b|fatal error|stopped [0-9]+ times|quarantine|basalt crash)"; "i"))
+      and ($haystack | test("(10[ \\t]*min|ten[ \\t]*min|minutes|not started again|quarantine|cooldown|still releasing|starting|failed to load)"; "i")))
+     or ($haystack | test("(Basalt|Strata) is still releasing GPU/RAM"; "i"))) as $is_cooldown |
     ($haystack | test("(\\b400\\b.*(context|prompt)|(context|prompt).*\\b400\\b|context length exceeded|prompt too long|exceeds (engine |the )?context|context window exceeded)"; "i")) as $is_ctx400 |
 
     (if ($tokens != null) and ($ctx > 0) then
@@ -236,8 +244,8 @@ summarize_run_output() {
      else "UNKNOWN" end) as $status |
 
     (if $reply_reason != null then $reply_reason
-     elif $is_cooldown then "STRATA_COOLDOWN"
-     elif $is_ctx400 then "STRATA_CONTEXT_400"
+     elif $is_cooldown then "BASALT_COOLDOWN"
+     elif $is_ctx400 then "BASALT_CONTEXT_400"
      else null end) as $reason |
 
     (if ($outcome_override | length) > 0 then $outcome_override
@@ -251,8 +259,8 @@ summarize_run_output() {
       (if $reason == "TOO_HARD" then "too_hard" else empty end),
       (if $reason == "BLOCKED" then "blocked" else empty end),
       (if $reason == "CHROME_ALLOW" then "chrome_allow" else empty end),
-      (if $is_cooldown then "strata_cooldown" else empty end),
-      (if $is_ctx400 then "strata_context_400" else empty end),
+      (if $is_cooldown then "basalt_cooldown" else empty end),
+      (if $is_ctx400 then "basalt_context_400" else empty end),
       (if ($ratio != null and $ratio >= 0.85) then "high_context_usage" else empty end),
       (if $rc != 0 then "nonzero_exit" else empty end),
       (if $parse_fallback then "parse_fallback" else empty end)
@@ -319,7 +327,7 @@ cmd_run() {
     return 1
   fi
 
-  check_strata >/dev/null
+  check_basalt >/dev/null
 
   local rc=0 out_file err_file
   out_file="$(mktemp)"
@@ -422,31 +430,31 @@ cmd_reply() {
   return "$rc"
 }
 
-cmd_restart_strata() {
+cmd_restart_basalt() {
   local sudo_err=""
-  if ! sudo_err="$("$SUDO_BIN" -n "$SYSTEMCTL_BIN" restart strata.service 2>&1)"; then
-    echo "qwen-task restart-strata: failed to restart strata.service via sudo: ${sudo_err:-permission denied}" >&2
+  if ! sudo_err="$("$SUDO_BIN" -n "$SYSTEMCTL_BIN" restart basalt.service 2>&1)"; then
+    echo "qwen-task restart-basalt: failed to restart basalt.service via sudo: ${sudo_err:-permission denied}" >&2
     return 1
   fi
 
-  local deadline=$((SECONDS + STRATA_WAIT_TIMEOUT_S))
+  local deadline=$((SECONDS + BASALT_WAIT_TIMEOUT_S))
   local model=""
   while true; do
-    if model="$(check_strata 2>/dev/null)"; then
+    if model="$(check_basalt 2>/dev/null)"; then
       jq -nc \
-        --arg strata "ok" \
+        --arg basalt "ok" \
         --arg model "$model" \
-        '{strata: $strata, restarted: true, model: $model}'
+        '{basalt: $basalt, restarted: true, model: $model}'
       return 0
     fi
     if [ "$SECONDS" -ge "$deadline" ]; then
-      echo "qwen-task restart-strata: timed out after ${STRATA_WAIT_TIMEOUT_S}s waiting for Strata to load" >&2
+      echo "qwen-task restart-basalt: timed out after ${BASALT_WAIT_TIMEOUT_S}s waiting for Basalt to load" >&2
       return 1
     fi
-    if [ "$STRATA_POLL_INTERVAL_S" = "0" ]; then
+    if [ "$BASALT_POLL_INTERVAL_S" = "0" ]; then
       sleep 0.05
     else
-      sleep "$STRATA_POLL_INTERVAL_S"
+      sleep "$BASALT_POLL_INTERVAL_S"
     fi
   done
 }
@@ -521,8 +529,8 @@ case "$cmd" in
   health)
     check_health
     ;;
-  restart-strata)
-    cmd_restart_strata "$@"
+  restart-basalt)
+    cmd_restart_basalt "$@"
     ;;
   run)
     cmd_run "$@"

@@ -36,7 +36,7 @@ setup_env() {
   printf '{"pid":%d,"origin":"http://127.0.0.1:3773"}\n' "$$" > "$TMP_DIR/t3home/userdata/server-runtime.json"
   cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-unbound","images":true,"service":"basalt"}\n200'
 EOF
   cat > "$TMP_DIR/bin/t3" <<EOF
 #!/usr/bin/env bash
@@ -66,10 +66,10 @@ run_target() {
 setup_env
 out="$(run_target health)"
 rc=0
-echo "$out" | jq -e '.strata == "ok" and .backend == "t3" and .t3 == "ok" and .model == "qwen4-35b-a3b-heretic-v3"' >/dev/null || rc=$?
+echo "$out" | jq -e '.basalt == "ok" and .backend == "t3" and .t3 == "ok" and .model == "qwen4-35b-a3b-unbound"' >/dev/null || rc=$?
 assert_eq "0" "$rc" "test_health_ok_t3"
 
-# 2. test_health_strata_down
+# 2. test_health_basalt_down
 setup_env
 cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -78,27 +78,27 @@ EOF
 chmod +x "$TMP_DIR/bin/curl"
 rc=0
 err="$(run_target health 2>&1 >/dev/null)" || rc=$?
-assert_eq "1" "$rc" "test_health_strata_down_rc"
-assert_contains "strata" "${err,,}" "test_health_strata_down_msg"
+assert_eq "1" "$rc" "test_health_basalt_down_rc"
+assert_contains "basalt" "${err,,}" "test_health_basalt_down_msg"
 
-# 3. test_health_strata_unloaded
+# 3. test_health_basalt_unloaded
 setup_env
 cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-unbound","service":"basalt"}\n200'
 EOF
 chmod +x "$TMP_DIR/bin/curl"
 rc=0
 err="$(run_target health 2>&1 >/dev/null)" || rc=$?
-assert_eq "1" "$rc" "test_health_strata_unloaded_rc"
-assert_contains "loaded" "${err,,}" "test_health_strata_unloaded_msg"
+assert_eq "1" "$rc" "test_health_basalt_unloaded_rc"
+assert_contains "loaded" "${err,,}" "test_health_basalt_unloaded_msg"
 
 # 4. test_health_t3_dead_falls_back_to_opencode
 setup_env
 printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
 out="$(run_target health)"
 rc=0
-echo "$out" | jq -e '.strata == "ok" and .backend == "opencode" and .t3 == "stopped"' >/dev/null || rc=$?
+echo "$out" | jq -e '.basalt == "ok" and .backend == "opencode" and .t3 == "stopped"' >/dev/null || rc=$?
 assert_eq "0" "$rc" "test_health_t3_dead_opencode_fallback"
 
 # 5. test_run_t3_preserves_exit_2_and_stdin
@@ -111,7 +111,7 @@ assert_contains "t-1" "$out" "test_run_t3_stdout"
 logged_args="$(cat "$TMP_DIR/logs/t3_args.txt")"
 assert_contains "--provider" "$logged_args" "test_run_provider_flag"
 assert_contains "opencode" "$logged_args" "test_run_provider_val"
-assert_contains "strata/qwen4-35b-a3b-heretic-v3" "$logged_args" "test_run_model_val"
+assert_contains "basalt/qwen4-35b-a3b-unbound" "$logged_args" "test_run_model_val"
 assert_contains "--wait" "$logged_args" "test_run_wait_flag"
 assert_contains "--json" "$logged_args" "test_run_json_flag"
 logged_stdin="$(cat "$TMP_DIR/logs/t3_stdin.txt")"
@@ -126,7 +126,7 @@ assert_eq "0" "$rc" "test_run_opencode_rc"
 assert_contains "ses_abc123" "$out" "test_run_opencode_stdout"
 assert_eq "$TMP_DIR/proj" "$(cat "$TMP_DIR/logs/opencode_cwd.txt")" "test_run_opencode_cwd"
 oc_args="$(cat "$TMP_DIR/logs/opencode_args.txt")"
-assert_contains "strata/qwen4-35b-a3b-heretic-v3" "$oc_args" "test_run_opencode_model"
+assert_contains "basalt/qwen4-35b-a3b-unbound" "$oc_args" "test_run_opencode_model"
 assert_contains "--auto" "$oc_args" "test_run_opencode_auto"
 assert_contains "--format" "$oc_args" "test_run_opencode_format"
 assert_contains "$PROMPT" "$oc_args" "test_run_opencode_prompt_verbatim"
@@ -151,7 +151,7 @@ assert_contains "--session" "$oc_args" "test_reply_opencode_session_flag"
 assert_contains "ses_abc123" "$oc_args" "test_reply_opencode_session_id"
 assert_contains "$REPLY_MSG" "$oc_args" "test_reply_opencode_msg_verbatim"
 
-# 9. test_restart_strata_ok_after_poll
+# 9. test_restart_basalt_ok_after_poll
 setup_env
 cat > "$TMP_DIR/bin/sudo" <<EOF
 #!/usr/bin/env bash
@@ -166,22 +166,24 @@ if [ -f "\$count_file" ]; then n="\$(cat "\$count_file")"; fi
 n=\$((n + 1))
 printf '%s' "\$n" > "\$count_file"
 if [ "\$n" -eq 1 ]; then
-  printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+  printf '{"status":"starting","service":"basalt"}\n503'
+elif [ "\$n" -eq 2 ]; then
+  printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-unbound","service":"basalt"}\n200'
 else
-  printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+  printf '{"status":"ok","loaded":true,"model":"qwen4-35b-a3b-unbound","service":"basalt"}\n200'
 fi
 EOF
 chmod +x "$TMP_DIR/bin/sudo" "$TMP_DIR/bin/curl"
 rc=0
-out="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" STRATA_WAIT_TIMEOUT_S=5 STRATA_POLL_INTERVAL_S=0 run_target restart-strata)" || rc=$?
-assert_eq "0" "$rc" "test_restart_strata_ok_after_poll_rc"
+out="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" BASALT_WAIT_TIMEOUT_S=5 BASALT_POLL_INTERVAL_S=0 run_target restart-basalt)" || rc=$?
+assert_eq "0" "$rc" "test_restart_basalt_ok_after_poll_rc"
 jq_rc=0
-echo "$out" | jq -e '.strata == "ok" and .restarted == true and .model == "qwen4-35b-a3b-heretic-v3"' >/dev/null 2>&1 || jq_rc=$?
-assert_eq "0" "$jq_rc" "test_restart_strata_ok_after_poll_json"
+echo "$out" | jq -e '.basalt == "ok" and .restarted == true and .model == "qwen4-35b-a3b-unbound"' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_restart_basalt_ok_after_poll_json"
 sudo_args="$(tr '\n' ' ' < "$TMP_DIR/logs/sudo_args.txt" 2>/dev/null || true)"
-assert_contains "-n /run/current-system/sw/bin/systemctl restart strata.service" "$sudo_args" "test_restart_strata_sudo_args"
+assert_contains "-n /run/current-system/sw/bin/systemctl restart basalt.service" "$sudo_args" "test_restart_basalt_sudo_args"
 
-# 10. test_restart_strata_sudo_denied
+# 10. test_restart_basalt_sudo_denied
 setup_env
 cat > "$TMP_DIR/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
@@ -190,11 +192,11 @@ exit 1
 EOF
 chmod +x "$TMP_DIR/bin/sudo"
 rc=0
-err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" STRATA_WAIT_TIMEOUT_S=2 STRATA_POLL_INTERVAL_S=0 run_target restart-strata 2>&1 >/dev/null)" || rc=$?
-assert_eq "1" "$rc" "test_restart_strata_sudo_denied_rc"
-assert_contains "restart" "${err,,}" "test_restart_strata_sudo_denied_msg"
+err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" BASALT_WAIT_TIMEOUT_S=2 BASALT_POLL_INTERVAL_S=0 run_target restart-basalt 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_restart_basalt_sudo_denied_rc"
+assert_contains "restart" "${err,,}" "test_restart_basalt_sudo_denied_msg"
 
-# 11. test_restart_strata_timeout
+# 11. test_restart_basalt_timeout
 setup_env
 cat > "$TMP_DIR/bin/sudo" <<'EOF'
 #!/usr/bin/env bash
@@ -202,13 +204,13 @@ exit 0
 EOF
 cat > "$TMP_DIR/bin/curl" <<'EOF'
 #!/usr/bin/env bash
-printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-heretic-v3"}\n'
+printf '{"status":"ok","loaded":false,"model":"qwen4-35b-a3b-unbound","service":"basalt"}\n200'
 EOF
 chmod +x "$TMP_DIR/bin/sudo" "$TMP_DIR/bin/curl"
 rc=0
-err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" STRATA_WAIT_TIMEOUT_S=1 STRATA_POLL_INTERVAL_S=0 run_target restart-strata 2>&1 >/dev/null)" || rc=$?
-assert_eq "1" "$rc" "test_restart_strata_timeout_rc"
-assert_contains "timed out" "${err,,}" "test_restart_strata_timeout_msg"
+err="$(SUDO_BIN="$TMP_DIR/bin/sudo" SYSTEMCTL_BIN="/run/current-system/sw/bin/systemctl" BASALT_WAIT_TIMEOUT_S=1 BASALT_POLL_INTERVAL_S=0 run_target restart-basalt 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_restart_basalt_timeout_rc"
+assert_contains "timed out" "${err,,}" "test_restart_basalt_timeout_msg"
 
 # 12. test_show_opencode_session_slices_messages_and_tokens
 setup_env
@@ -307,7 +309,7 @@ jq_rc=0
 echo "$out" | jq -e '.backend == "t3" and .id == "t-2" and .exit_code == 2 and .status == "NEED_HELP" and .reason == "TOO_HARD" and (.signals | index("need_help") != null) and (.signals | index("too_hard") != null)' >/dev/null 2>&1 || jq_rc=$?
 assert_eq "0" "$jq_rc" "test_run_t3_too_hard_json"
 
-# 18. test_run_opencode_strata_400_context_overflow
+# 18. test_run_opencode_basalt_400_context_overflow
 setup_env
 printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
 cat > "$TMP_DIR/bin/opencode" <<'EOF'
@@ -320,12 +322,12 @@ EOF
 chmod +x "$TMP_DIR/bin/opencode"
 rc=0
 out="$(printf 'huge task' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
-assert_eq "1" "$rc" "test_run_strata_400_rc"
+assert_eq "1" "$rc" "test_run_basalt_400_rc"
 jq_rc=0
-echo "$out" | jq -e '.id == "ses_400" and .status == "ERROR" and .reason == "STRATA_CONTEXT_400" and (.signals | index("context_limit") != null) and (.signals | index("strata_context_400") != null)' >/dev/null 2>&1 || jq_rc=$?
-assert_eq "0" "$jq_rc" "test_run_strata_400_json"
+echo "$out" | jq -e '.id == "ses_400" and .status == "ERROR" and .reason == "BASALT_CONTEXT_400" and (.signals | index("context_limit") != null) and (.signals | index("basalt_context_400") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_basalt_400_json"
 
-# 19. test_run_strata_503_cooldown
+# 19. test_run_basalt_503_cooldown
 setup_env
 printf '{"pid":999999,"origin":"http://127.0.0.1:3773"}\n' > "$TMP_DIR/t3home/userdata/server-runtime.json"
 cat > "$TMP_DIR/bin/opencode" <<'EOF'
@@ -337,10 +339,10 @@ EOF
 chmod +x "$TMP_DIR/bin/opencode"
 rc=0
 out="$(printf 'retry task' | run_target run --project "$TMP_DIR/proj" -)" || rc=$?
-assert_eq "1" "$rc" "test_run_strata_503_rc"
+assert_eq "1" "$rc" "test_run_basalt_503_rc"
 jq_rc=0
-echo "$out" | jq -e '.status == "ERROR" and .reason == "STRATA_COOLDOWN" and (.signals | index("strata_cooldown") != null)' >/dev/null 2>&1 || jq_rc=$?
-assert_eq "0" "$jq_rc" "test_run_strata_503_json"
+echo "$out" | jq -e '.status == "ERROR" and .reason == "BASALT_COOLDOWN" and (.signals | index("basalt_cooldown") != null)' >/dev/null 2>&1 || jq_rc=$?
+assert_eq "0" "$jq_rc" "test_run_basalt_503_json"
 
 # 20. test_run_non_json_crash_parse_fallback
 setup_env
@@ -476,6 +478,23 @@ assert_eq "0" "$rc" "test_run_step_finish_shadow_rc"
 jq_rc=0
 echo "$out" | jq -e '.id == "ses_sf" and .status == "NEED_HELP" and .reason == "CONTEXT_LIMIT" and (.signals | index("need_help") != null) and (.signals | index("context_limit") != null)' >/dev/null 2>&1 || jq_rc=$?
 assert_eq "0" "$jq_rc" "test_run_step_finish_shadow_json"
+
+# 27. test_health_basalt_starting_503
+setup_env
+cat > "$TMP_DIR/bin/curl" <<'EOF'
+#!/usr/bin/env bash
+for arg in "$@"; do
+  if [[ "$arg" == -*f* && "$arg" != --* ]]; then
+    exit 22
+  fi
+done
+printf '{"status":"starting","service":"basalt"}\n503'
+EOF
+chmod +x "$TMP_DIR/bin/curl"
+rc=0
+err="$(run_target health 2>&1 >/dev/null)" || rc=$?
+assert_eq "1" "$rc" "test_health_basalt_starting_503_rc"
+assert_contains "starting" "${err,,}" "test_health_basalt_starting_503_msg"
 
 echo "PASS=$PASS FAIL=$FAIL"
 [ "$FAIL" -eq 0 ]

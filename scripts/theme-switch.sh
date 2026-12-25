@@ -135,7 +135,7 @@ WALLPAPER="${INPUT:-${ACTIVE_WALL:-$DEFAULT_WALLPAPER}}"
 # ==============================================================================
 # Inside Umbriel: delegate to Noctalia IPC (hooks invoke theme-reload.sh)
 # ==============================================================================
-if [ -n "${WAYLAND_DISPLAY:-}" ] && pgrep -x noctalia >/dev/null 2>&1; then
+if [ -n "${WAYLAND_DISPLAY:-}" ] && (pgrep -x noctalia >/dev/null 2>&1 || pgrep -x .noctalia-wrapp >/dev/null 2>&1); then
     if [ "$SCHEME_GIVEN" -eq 1 ]; then
         noctalia msg color-scheme-set wallpaper "$SCHEME"
     fi

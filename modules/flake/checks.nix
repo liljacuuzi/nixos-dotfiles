@@ -80,6 +80,32 @@
               touch "$out"
             '';
 
+        # Run the secrets-init.sh stub-based test suite.
+        secrets-init-test =
+          pkgs.runCommand "check-secrets-init-test"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.jq
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.git
+              ];
+            }
+            ''
+              export TMPDIR="''${TMPDIR:-$PWD}"
+              mkdir -p "$TMPDIR"
+              cp -r ${../../scripts} "$TMPDIR/scripts"
+              chmod -R u+w "$TMPDIR/scripts"
+              bash_path="$(command -v bash)"
+              sed -i "s|^#!/usr/bin/env bash|#!$bash_path|" \
+                "$TMPDIR/scripts/secrets-init.sh" \
+                "$TMPDIR/scripts/test-secrets-init.sh"
+              bash "$TMPDIR/scripts/test-secrets-init.sh"
+              touch "$out"
+            '';
+
         # Unit tests for the Matugen Chrome native-messaging host. The tests
         # resolve REPO_ROOT = Path(__file__).parents[3] and read
         # REPO_ROOT/config/dusky_sites, so mirror that layout under $TMPDIR.

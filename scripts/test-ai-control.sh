@@ -131,9 +131,17 @@ case "\${1:-}" in
       echo "network error" >&2
       exit 1
     fi
-    printf '%s\n' '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","remaining_fraction":0.8376,"reset_time":"2026-12-29T12:57:16Z"},{"id":"gemini-5h","remaining_fraction":0.8476,"reset_time":"2026-12-25T05:55:00Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","remaining_fraction":1.0},{"id":"3p-5h","remaining_fraction":1.0}]}]}}}'
+    if [ -n "\${AGY_USAGE_OUT:-}" ]; then
+      printf '%s\n' "\$AGY_USAGE_OUT"
+    else
+      printf '%s\n' '{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","remaining_fraction":0.8376,"reset_time":"2026-12-29T12:57:16Z"},{"id":"gemini-5h","remaining_fraction":0.8476,"reset_time":"2026-12-25T05:55:00Z"}]},{"name":"Claude and GPT models","buckets":[{"id":"3p-weekly","remaining_fraction":1.0},{"id":"3p-5h","remaining_fraction":1.0}]}]}}}'
+    fi
     ;;
   conversations)
+    if [ "\${AGY_CONV_FAIL:-0}" = "1" ]; then
+      echo "conv error" >&2
+      exit 1
+    fi
     if [ -n "\${AGY_CONV_OUT:-}" ]; then
       printf '%s\n' "\$AGY_CONV_OUT"
     else
@@ -176,10 +184,16 @@ run_ai() {
     bash "$TARGET" "$@"
 }
 
+run_status() {
+  local rc=0
+  out="$(run_ai status 2>/dev/null)" || rc=$?
+  assert_eq "0" "$rc" "${1:-status exits 0}"
+}
+
 # 1. test_d3cold_never_calls_nvidia_smi
 setup_env
 set_pci_gpu "suspended"
-out="$(run_ai status 2>/dev/null || true)"
+run_status "d3cold status exits 0"
 assert_eq "d3cold" "$(printf '%s' "$out" | jq -r '.gpu.state' 2>/dev/null || true)" "d3cold gpu state"
 assert_eq "idle" "$(printf '%s' "$out" | jq -r '.summary_state' 2>/dev/null || true)" "d3cold idle summary"
 assert_eq "0" "$([ -s "$TMP_DIR/logs/nvidia-smi.log" ] && echo 1 || echo 0)" "d3cold never invokes nvidia-smi"
@@ -187,7 +201,7 @@ assert_eq "0" "$([ -s "$TMP_DIR/logs/nvidia-smi.log" ] && echo 1 || echo 0)" "d3
 # 2. test_active_gpu_parses_csv_and_handles_na_power
 setup_env
 set_pci_gpu "active"
-out="$(NVIDIA_SMI_STUB_OUT="NVIDIA GeForce RTX 5060 Laptop GPU, 7270, 8151, 54, [N/A]" run_ai status 2>/dev/null || true)"
+NVIDIA_SMI_STUB_OUT="NVIDIA GeForce RTX 5060 Laptop GPU, 7270, 8151, 54, [N/A]" run_status "active gpu N/A power exits 0"
 assert_eq "active" "$(printf '%s' "$out" | jq -r '.gpu.state' 2>/dev/null || true)" "active gpu state"
 assert_eq "RTX 5060 Laptop GPU" "$(printf '%s' "$out" | jq -r '.gpu.name' 2>/dev/null || true)" "stripped gpu name"
 assert_eq "7270" "$(printf '%s' "$out" | jq -r '.gpu.vram_used_mib' 2>/dev/null || true)" "vram used"
@@ -195,30 +209,30 @@ assert_eq "8151" "$(printf '%s' "$out" | jq -r '.gpu.vram_total_mib' 2>/dev/null
 assert_eq "54" "$(printf '%s' "$out" | jq -r '.gpu.temp_c' 2>/dev/null || true)" "gpu temp"
 assert_eq "null" "$(printf '%s' "$out" | jq -r '.gpu.power_w' 2>/dev/null || true)" "N/A power becomes null"
 
-out="$(NVIDIA_SMI_STUB_OUT="NVIDIA GeForce RTX 5060 Laptop GPU, 7270, 8151, 54, 28.4" run_ai status 2>/dev/null || true)"
+NVIDIA_SMI_STUB_OUT="NVIDIA GeForce RTX 5060 Laptop GPU, 7270, 8151, 54, 28.4" run_status "active gpu numeric power exits 0"
 assert_eq "28" "$(printf '%s' "$out" | jq -r '.gpu.power_w' 2>/dev/null || true)" "numeric power rounded"
 
 # 3. test_non_nvidia_host_reports_none
 setup_env
-out="$(run_ai status 2>/dev/null || true)"
+run_status "non-nvidia status exits 0"
 assert_eq "none" "$(printf '%s' "$out" | jq -r '.gpu.state' 2>/dev/null || true)" "non-nvidia host reports none"
 assert_eq "0" "$([ -s "$TMP_DIR/logs/nvidia-smi.log" ] && echo 1 || echo 0)" "non-nvidia host never invokes nvidia-smi"
 
 # 4. test_summary_states_web_remote_gpu
 setup_env
 set_unit system open-webui.service active
-out="$(run_ai status 2>/dev/null || true)"
+run_status "web status exits 0"
 assert_eq "web" "$(printf '%s' "$out" | jq -r '.summary_state' 2>/dev/null || true)" "open-webui alone is web state"
 assert_eq "1" "$(printf '%s' "$out" | jq -r '.active_count' 2>/dev/null || true)" "active count 1 for web"
 
 setup_env
 set_unit user t3code.service active
-out="$(run_ai status 2>/dev/null || true)"
+run_status "remote status exits 0"
 assert_eq "remote" "$(printf '%s' "$out" | jq -r '.summary_state' 2>/dev/null || true)" "t3code alone is remote state"
 
 setup_env
 set_unit system basalt.service active
-out="$(run_ai status 2>/dev/null || true)"
+run_status "gpu status exits 0"
 assert_eq "gpu" "$(printf '%s' "$out" | jq -r '.summary_state' 2>/dev/null || true)" "basalt active is gpu state"
 assert_eq "true" "$(printf '%s' "$out" | jq -r '.basalt.ready' 2>/dev/null || true)" "basalt ready true"
 assert_eq "qwen4-35b-a3b-unbound" "$(printf '%s' "$out" | jq -r '.basalt.model' 2>/dev/null || true)" "basalt model parsed"
@@ -258,8 +272,8 @@ assert_contains "user start agy-acp.service" "$sc_log" "preset remote starts agy
 assert_contains "user start antigravity-cli-daemon.service" "$sc_log" "preset remote starts agy-remote"
 
 setup_env
-set_unit system basalt.service active
-set_unit system open-webui.service active
+set_unit system basalt.service activating
+set_unit system open-webui.service reloading
 set_unit system ollama.service active
 set_unit system tailscaled.service active
 set_unit user t3code.service active
@@ -267,82 +281,141 @@ set_unit user agy-acp.service active
 set_unit user antigravity-cli-daemon.service active
 run_ai preset stop-all >/dev/null 2>&1 || true
 sc_log="$(cat "$TMP_DIR/logs/systemctl.log" 2>/dev/null || true)"
-assert_contains "system stop basalt.service" "$sc_log" "stop-all stops basalt"
-assert_contains "system stop open-webui.service" "$sc_log" "stop-all stops open-webui"
+assert_contains "system stop basalt.service" "$sc_log" "stop-all stops activating basalt"
+assert_contains "system stop open-webui.service" "$sc_log" "stop-all stops reloading open-webui"
 assert_contains "user stop t3code.service" "$sc_log" "stop-all stops t3code"
 assert_not_contains "stop tailscaled.service" "$sc_log" "stop-all leaves tailscaled untouched"
 
+setup_env
+set_unit system basalt.service activating
+run_ai service toggle basalt >/dev/null 2>&1 || true
+assert_contains "system stop basalt.service" "$(cat "$TMP_DIR/logs/systemctl.log" 2>/dev/null || true)" "toggle stops activating basalt"
+
 # 7. test_refresh_usage_caching_ttl_and_failure_preservation
 setup_env
-out="$(run_ai status 2>/dev/null || true)"
+run_status "missing cache status exits 0"
 assert_eq "true" "$(printf '%s' "$out" | jq -r '.antigravity.usage_stale' 2>/dev/null || true)" "missing cache is stale"
 assert_not_contains "usage" "$(cat "$TMP_DIR/logs/agy.log" 2>/dev/null || true)" "status never invokes agy usage"
 
 rc=0
 run_ai refresh-usage >/dev/null 2>&1 || rc=$?
 assert_eq "0" "$rc" "refresh-usage succeeds"
-out="$(run_ai status 2>/dev/null || true)"
+run_status "fresh cache status exits 0"
 assert_eq "false" "$(printf '%s' "$out" | jq -r '.antigravity.usage_stale' 2>/dev/null || true)" "fresh cache not stale"
 assert_eq "85" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_5h_pct' 2>/dev/null || true)" "gemini 5h pct"
 assert_eq "84" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_wk_pct' 2>/dev/null || true)" "gemini wk pct"
 assert_eq "100" "$(printf '%s' "$out" | jq -r '.antigravity.third_party_5h_pct' 2>/dev/null || true)" "3p 5h pct"
 assert_eq "100" "$(printf '%s' "$out" | jq -r '.antigravity.third_party_wk_pct' 2>/dev/null || true)" "3p wk pct"
 
-# Failed refresh preserves existing valid cache
+# Expired TTL marks stale while preserving cached values
+AI_CONTROL_USAGE_TTL=0 run_status "expired cache status exits 0"
+assert_eq "true" "$(printf '%s' "$out" | jq -r '.antigravity.usage_stale' 2>/dev/null || true)" "expired cache is stale"
+assert_eq "85" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_5h_pct' 2>/dev/null || true)" "expired cache keeps cached pct"
+
+# Failed refresh (exit 1 and non-SUCCESS payload) preserves existing valid cache
 rc=0
 AGY_USAGE_FAIL=1 run_ai refresh-usage >/dev/null 2>&1 || rc=$?
 assert_eq "1" "$([ "$rc" -ne 0 ] && echo 1 || echo 0)" "failed refresh exits non-zero"
-out="$(run_ai status 2>/dev/null || true)"
+rc=0
+AGY_USAGE_OUT='{"status":"ERROR","message":"offline"}' run_ai refresh-usage >/dev/null 2>&1 || rc=$?
+assert_eq "1" "$([ "$rc" -ne 0 ] && echo 1 || echo 0)" "non-SUCCESS refresh exits non-zero"
+run_status "preserved cache status exits 0"
 assert_eq "85" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_5h_pct' 2>/dev/null || true)" "failed refresh preserves cached value"
 
-# Corrupt cache does not crash status
+# Partially corrupt cache (float updated_at, bad field types) does not crash status
+printf '{"updated_at":1700000000.5,"gemini_5h_pct":"bad","gemini_wk_pct":{},"third_party_5h_pct":90,"third_party_wk_pct":null}\n' > "$TMP_DIR/run/usage-cache.json"
+run_status "partially corrupt cache status exits 0"
+assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_5h_pct' 2>/dev/null || true)" "bad string pct becomes null"
+assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_wk_pct' 2>/dev/null || true)" "bad object pct becomes null"
+assert_eq "90" "$(printf '%s' "$out" | jq -r '.antigravity.third_party_5h_pct' 2>/dev/null || true)" "valid numeric pct preserved"
+
+# Truncated/invalid JSON cache does not crash status
 printf '{broken-json' > "$TMP_DIR/run/usage-cache.json"
-out="$(run_ai status 2>/dev/null || true)"
+run_status "corrupt cache status exits 0"
 assert_eq "true" "$(printf '%s' "$out" | jq -r '.antigravity.usage_stale' 2>/dev/null || true)" "corrupt cache marked stale cleanly"
 assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.gemini_5h_pct' 2>/dev/null || true)" "corrupt cache yields null pct"
 
 # 8. test_antigravity_active_context_and_empty_transcript
 setup_env
 conv_id="59cdfe19-e31f-4b89-827f-30eee87dd500"
+conv_id_old="11111111-2222-3333-4444-555555555555"
+conv_id_idle="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 mkdir -p "$TMP_DIR/brain/$conv_id/.system_generated/logs"
 cat > "$TMP_DIR/brain/$conv_id/.system_generated/logs/transcript.jsonl" <<'EOF'
 {"type":"USER_INPUT","content":"hello"}
 {"type":"PLANNER_RESPONSE","model":"gemini-4-neon-high","input_tokens":2400,"cache_read_tokens":336224,"output_tokens":729}
 EOF
-conv_out="$(printf 'Saved conversations: 1\n\nID  SIZE  MODIFIED  STATUS  TITLE\n%s  15.6 MB  2026-12-24 18:37  active  NixOS Project Ideas\n' "$conv_id")"
-out="$(AGY_CONV_OUT="$conv_out" run_ai status 2>/dev/null || true)"
-assert_eq "1" "$(printf '%s' "$out" | jq -r '.antigravity.active_count' 2>/dev/null || true)" "active conv count"
-assert_eq "NixOS Project Ideas" "$(printf '%s' "$out" | jq -r '.antigravity.active_title' 2>/dev/null || true)" "active conv title"
+conv_out="$(printf 'Saved conversations: 3\n\nID  SIZE  MODIFIED  STATUS  TITLE\n%s  1.2 MB  2026-12-24 10:00  idle    Debug active window focus\n%s  2.1 MB  2026-12-24 12:00  active  Older Active Session\n%s  15.6 MB  2026-12-24 18:37  active  NixOS Project Ideas\n' "$conv_id_idle" "$conv_id_old" "$conv_id")"
+AGY_CONV_OUT="$conv_out" run_status "active conv status exits 0"
+assert_eq "2" "$(printf '%s' "$out" | jq -r '.antigravity.active_count' 2>/dev/null || true)" "idle title with word active not counted"
+assert_eq "NixOS Project Ideas" "$(printf '%s' "$out" | jq -r '.antigravity.active_title' 2>/dev/null || true)" "newest active conv title selected"
 assert_eq "Gemini Neon (High)" "$(printf '%s' "$out" | jq -r '.antigravity.active_model' 2>/dev/null || true)" "active conv formatted model"
 assert_eq "338624" "$(printf '%s' "$out" | jq -r '.antigravity.active_context_tokens' 2>/dev/null || true)" "active conv context tokens"
+assert_contains "conversations list --sort age --limit 0" "$(cat "$TMP_DIR/logs/agy.log" 2>/dev/null || true)" "conversations queried sorted by age"
 
-# Empty transcript fallback
+# Failing agy conversations list preserves existing conv-cache.txt
+AI_CONTROL_CONV_TTL=0 AGY_CONV_FAIL=1 run_status "failed conv list preserves cache"
+assert_eq "2" "$(printf '%s' "$out" | jq -r '.antigravity.active_count' 2>/dev/null || true)" "failed conv refresh keeps cached active count"
+assert_eq "NixOS Project Ideas" "$(printf '%s' "$out" | jq -r '.antigravity.active_title' 2>/dev/null || true)" "failed conv refresh keeps cached title"
+
+# Transcript entry with null model must not shift token count into model field
+cat > "$TMP_DIR/brain/$conv_id/.system_generated/logs/transcript.jsonl" <<'EOF'
+{"type":"PLANNER_RESPONSE","model":null,"input_tokens":25955}
+EOF
+AGY_CONV_OUT="$conv_out" run_status "null model transcript exits 0"
+assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.active_model' 2>/dev/null || true)" "null model stays null (no IFS shift)"
+assert_eq "25955" "$(printf '%s' "$out" | jq -r '.antigravity.active_context_tokens' 2>/dev/null || true)" "tokens preserved when model is null"
+
+# User-messages-only transcript fallback
+cat > "$TMP_DIR/brain/$conv_id/.system_generated/logs/transcript.jsonl" <<'EOF'
+{"type":"USER_INPUT","content":"only user message"}
+EOF
+AGY_CONV_OUT="$conv_out" run_status "user-only transcript exits 0"
+assert_eq "2" "$(printf '%s' "$out" | jq -r '.antigravity.active_count' 2>/dev/null || true)" "user-only transcript keeps active count"
+assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.active_context_tokens' 2>/dev/null || true)" "user-only transcript yields null ctx"
+
+# Empty 0-byte transcript fallback
+: > "$TMP_DIR/brain/$conv_id/.system_generated/logs/transcript.jsonl"
+AGY_CONV_OUT="$conv_out" run_status "0-byte transcript exits 0"
+assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.active_context_tokens' 2>/dev/null || true)" "0-byte transcript yields null ctx"
+
+# Missing transcript fallback
 rm -f "$TMP_DIR/brain/$conv_id/.system_generated/logs/transcript.jsonl"
 rm -f "$TMP_DIR/run/conv-cache.txt"
-out="$(AGY_CONV_OUT="$conv_out" run_ai status 2>/dev/null || true)"
-assert_eq "1" "$(printf '%s' "$out" | jq -r '.antigravity.active_count' 2>/dev/null || true)" "empty transcript keeps active count"
-assert_eq "NixOS Project Ideas" "$(printf '%s' "$out" | jq -r '.antigravity.active_title' 2>/dev/null || true)" "empty transcript keeps title"
-assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.active_context_tokens' 2>/dev/null || true)" "empty transcript yields null ctx"
+AGY_CONV_OUT="$conv_out" run_status "missing transcript exits 0"
+assert_eq "2" "$(printf '%s' "$out" | jq -r '.antigravity.active_count' 2>/dev/null || true)" "missing transcript keeps active count"
+assert_eq "NixOS Project Ideas" "$(printf '%s' "$out" | jq -r '.antigravity.active_title' 2>/dev/null || true)" "missing transcript keeps title"
+assert_eq "null" "$(printf '%s' "$out" | jq -r '.antigravity.active_context_tokens' 2>/dev/null || true)" "missing transcript yields null ctx"
 
-# 9. test_tailscale_urls_and_invalid_args
+# 9. test_tailscale_urls_open_webui_and_invalid_args
 setup_env
 set_unit system tailscaled.service active
-out="$(run_ai status 2>/dev/null || true)"
+run_status "tailscale urls status exits 0"
 assert_eq "https://nixos-laptop.tail900a7d.ts.net" "$(printf '%s' "$out" | jq -r '.urls.t3code' 2>/dev/null || true)" "t3code tailscale url"
 assert_eq "ws://100.64.0.9:8765" "$(printf '%s' "$out" | jq -r '.urls.agy_acp' 2>/dev/null || true)" "agy_acp tailscale url"
 
 setup_env
-out="$(run_ai status 2>/dev/null || true)"
+run_status "tailscale off status exits 0"
 assert_eq "null" "$(printf '%s' "$out" | jq -r '.urls.t3code' 2>/dev/null || true)" "t3code url null when tailscaled off"
 assert_eq "0" "$([ -s "$TMP_DIR/logs/tailscale.log" ] && echo 1 || echo 0)" "tailscale not called when inactive"
+
+rc=0
+run_ai open-webui >/dev/null 2>&1 || rc=$?
+sleep 0.1
+assert_eq "0" "$rc" "open-webui exits 0"
+assert_contains "http://127.0.0.1:8080" "$(cat "$TMP_DIR/logs/xdg-open.log" 2>/dev/null || true)" "open-webui launches browser URL"
 
 rc=0
 run_ai service start bogus_unit >/dev/null 2>&1 || rc=$?
 assert_eq "1" "$([ "$rc" -ne 0 ] && echo 1 || echo 0)" "rejects bogus unit"
 rc=0
+run_ai service toggle bogus_unit >/dev/null 2>&1 || rc=$?
+assert_eq "1" "$([ "$rc" -ne 0 ] && echo 1 || echo 0)" "toggle rejects bogus unit"
+rc=0
 run_ai service bogus_verb basalt >/dev/null 2>&1 || rc=$?
 assert_eq "1" "$([ "$rc" -ne 0 ] && echo 1 || echo 0)" "rejects bogus verb"
 assert_eq "0" "$([ -s "$TMP_DIR/logs/sudo.log" ] && echo 1 || echo 0)" "invalid args never invoke sudo"
+assert_eq "0" "$([ -s "$TMP_DIR/logs/systemctl.log" ] && echo 1 || echo 0)" "invalid args never invoke systemctl"
 
 echo "PASS: $PASS, FAIL: $FAIL"
 [ "$FAIL" -eq 0 ]

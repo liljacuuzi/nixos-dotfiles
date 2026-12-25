@@ -252,19 +252,37 @@ cmd_status() {
   local now_ts usage_stale="true" usage_updated="null"
   local g5_pct="null" g5_rst="" gwk_pct="null" gwk_rst="" tp5_pct="null" tp5_rst="" tpwk_pct="null" tpwk_rst=""
   now_ts="$(date -u +%s)"
-  if [ -f "$cache_file" ] && jq -e '.updated_at | type == "number"' "$cache_file" >/dev/null 2>&1; then
-    usage_updated="$(jq -r '.updated_at' "$cache_file")"
+  local parsed_usage
+  if [ -f "$cache_file" ] && parsed_usage="$(jq -r '
+    if (type == "object") and (.updated_at | type == "number") then
+      [
+        (.updated_at | floor | tostring),
+        (if (.gemini_5h_pct | type == "number") then (.gemini_5h_pct | round | tostring) else "null" end),
+        (if (.gemini_5h_reset_iso | type == "string") and .gemini_5h_reset_iso != "" then .gemini_5h_reset_iso else "-" end),
+        (if (.gemini_wk_pct | type == "number") then (.gemini_wk_pct | round | tostring) else "null" end),
+        (if (.gemini_wk_reset_iso | type == "string") and .gemini_wk_reset_iso != "" then .gemini_wk_reset_iso else "-" end),
+        (if (.third_party_5h_pct | type == "number") then (.third_party_5h_pct | round | tostring) else "null" end),
+        (if (.third_party_5h_reset_iso | type == "string") and .third_party_5h_reset_iso != "" then .third_party_5h_reset_iso else "-" end),
+        (if (.third_party_wk_pct | type == "number") then (.third_party_wk_pct | round | tostring) else "null" end),
+        (if (.third_party_wk_reset_iso | type == "string") and .third_party_wk_reset_iso != "" then .third_party_wk_reset_iso else "-" end)
+      ] | @tsv
+    else
+      error("invalid")
+    end
+  ' "$cache_file" 2>/dev/null)"; then
+    local g5_iso gwk_iso tp5_iso tpwk_iso
+    IFS=$'\t' read -r usage_updated g5_pct g5_iso gwk_pct gwk_iso tp5_pct tp5_iso tpwk_pct tpwk_iso <<<"$parsed_usage"
     if [ $((now_ts - usage_updated)) -lt "$USAGE_TTL" ]; then
       usage_stale="false"
     fi
-    g5_pct="$(jq -r '.gemini_5h_pct // "null"' "$cache_file")"
-    g5_rst="$(format_reset_delta "$(jq -r '.gemini_5h_reset_iso // ""' "$cache_file")")"
-    gwk_pct="$(jq -r '.gemini_wk_pct // "null"' "$cache_file")"
-    gwk_rst="$(format_reset_delta "$(jq -r '.gemini_wk_reset_iso // ""' "$cache_file")")"
-    tp5_pct="$(jq -r '.third_party_5h_pct // "null"' "$cache_file")"
-    tp5_rst="$(format_reset_delta "$(jq -r '.third_party_5h_reset_iso // ""' "$cache_file")")"
-    tpwk_pct="$(jq -r '.third_party_wk_pct // "null"' "$cache_file")"
-    tpwk_rst="$(format_reset_delta "$(jq -r '.third_party_wk_reset_iso // ""' "$cache_file")")"
+    [ "$g5_iso" = "-" ] && g5_iso=""
+    [ "$gwk_iso" = "-" ] && gwk_iso=""
+    [ "$tp5_iso" = "-" ] && tp5_iso=""
+    [ "$tpwk_iso" = "-" ] && tpwk_iso=""
+    g5_rst="$(format_reset_delta "$g5_iso")"
+    gwk_rst="$(format_reset_delta "$gwk_iso")"
+    tp5_rst="$(format_reset_delta "$tp5_iso")"
+    tpwk_rst="$(format_reset_delta "$tpwk_iso")"
   fi
 
   # Active Antigravity conversation & context tokens (cached list + live transcript tail)
@@ -276,8 +294,16 @@ cmd_status() {
   if [ -f "$conv_cache" ] && [ $((now_ts - conv_mtime)) -lt "$CONV_TTL" ]; then
     conv_raw="$(cat "$conv_cache" 2>/dev/null || true)"
   elif command -v agy >/dev/null 2>&1; then
-    if conv_raw="$(timeout 3 agy conversations list --limit 0 2>/dev/null || true)"; then
-      printf '%s\n' "$conv_raw" > "$conv_cache" 2>/dev/null || true
+    local conv_fresh="" conv_tmp=""
+    if conv_fresh="$(timeout 3 agy conversations list --sort age --limit 0 2>/dev/null)" && [ -n "$conv_fresh" ]; then
+      conv_raw="$conv_fresh"
+      if conv_tmp="$(mktemp "$RUNTIME_DIR/conv-cache.XXXXXX" 2>/dev/null)"; then
+        if ! (printf '%s\n' "$conv_fresh" > "$conv_tmp" 2>/dev/null && mv -f "$conv_tmp" "$conv_cache" 2>/dev/null); then
+          rm -f "$conv_tmp"
+        fi
+      fi
+    elif [ -f "$conv_cache" ]; then
+      conv_raw="$(cat "$conv_cache" 2>/dev/null || true)"
     fi
   fi
 
@@ -286,7 +312,7 @@ cmd_status() {
     local parsed_active
     parsed_active="$(printf '%s\n' "$conv_raw" | awk '
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[[:space:]]/ {
-        if (match($0, /[[:space:]]+active[[:space:]]+/)) {
+        if (match($0, /[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+[0-9]{2}:[0-9]{2}[[:space:]]+active([[:space:]]+|$)/)) {
           id = $1
           title = substr($0, RSTART + RLENGTH)
           gsub(/^[[:space:]]+|[[:space:]]+$/, "", title)
@@ -300,12 +326,12 @@ cmd_status() {
       local transcript="$BRAIN_DIR/$active_id/.system_generated/logs/transcript.jsonl"
       if [ -f "$transcript" ] && [ -s "$transcript" ]; then
         local last_metrics
-        last_metrics="$(tail -n 40 "$transcript" 2>/dev/null | jq -rc 'select((.input_tokens != null) or (.cache_read_tokens != null)) | [(.model // ""), ((.input_tokens // 0) + (.cache_read_tokens // 0))] | @tsv' 2>/dev/null | tail -n 1 || true)"
+        last_metrics="$(tail -n 40 "$transcript" 2>/dev/null | jq -rc 'select((.input_tokens != null) or (.cache_read_tokens != null)) | [((.input_tokens // 0) + (.cache_read_tokens // 0)), (.model // "")] | @tsv' 2>/dev/null | tail -n 1 || true)"
         if [ -n "$last_metrics" ]; then
-          local raw_model raw_ctx
-          IFS=$'\t' read -r raw_model raw_ctx <<<"$last_metrics"
-          active_model="$(format_model_name "$raw_model")"
+          local raw_ctx raw_model
+          IFS=$'\t' read -r raw_ctx raw_model <<<"$last_metrics"
           active_ctx="$(parse_int_or_null "$raw_ctx")"
+          active_model="$(format_model_name "$raw_model")"
         fi
       fi
     fi
@@ -420,11 +446,10 @@ cmd_service() {
   read -r scope unit <<<"$mapped"
 
   if [ "$verb" = "toggle" ]; then
-    if [ "$(unit_state "$scope" "$unit")" = "active" ]; then
-      verb="stop"
-    else
-      verb="start"
-    fi
+    case "$(unit_state "$scope" "$unit")" in
+      active|activating|reloading) verb="stop" ;;
+      *) verb="start" ;;
+    esac
   fi
 
   if [ "$verb" = "start" ] || [ "$verb" = "restart" ]; then
@@ -467,12 +492,15 @@ cmd_preset() {
       ;;
     stop-all)
       for slug in basalt open_webui ollama t3code agy_acp agy_remote; do
-        local mapped scope unit
+        local mapped scope unit st
         mapped="$(map_service "$slug")"
         read -r scope unit <<<"$mapped"
-        if [ "$(unit_state "$scope" "$unit")" = "active" ]; then
-          run_unit_cmd "$scope" stop "$unit" || true
-        fi
+        st="$(unit_state "$scope" "$unit")"
+        case "$st" in
+          active|activating|reloading|deactivating)
+            run_unit_cmd "$scope" stop "$unit" || true
+            ;;
+        esac
       done
       ;;
     *)

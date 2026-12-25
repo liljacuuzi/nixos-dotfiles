@@ -106,9 +106,11 @@ end
 
 local function serviceRow(title, state, isBusy, toggleHandler, restartHandler)
 	local isOn = state == "active"
-	local isTransition = state == "activating" or state == "deactivating"
-	local stateLabel = isOn and "Active" or (isTransition and state or "Off")
-	local stateColor = isOn and "primary" or (isTransition and "tertiary" or "on_surface_variant")
+	local isFailed = state == "failed"
+	local isStopping = isOn or state == "activating" or state == "reloading"
+	local isTransition = state == "activating" or state == "deactivating" or state == "reloading"
+	local stateLabel = isOn and "Active" or (isFailed and "Failed" or (isTransition and state or "Off"))
+	local stateColor = isOn and "primary" or (isFailed and "error" or (isTransition and "tertiary" or "on_surface_variant"))
 
 	local controls = {}
 	if restartHandler then
@@ -121,8 +123,8 @@ local function serviceRow(title, state, isBusy, toggleHandler, restartHandler)
 		})
 	end
 	controls[#controls + 1] = ui.button({
-		text = isOn and "Stop" or "Start",
-		variant = isOn and "ghost" or "primary",
+		text = isStopping and "Stop" or "Start",
+		variant = isStopping and "ghost" or "primary",
 		enabled = not isBusy,
 		onClick = toggleHandler,
 	})
@@ -201,6 +203,16 @@ local function render()
 	rows[#rows + 1] = ui.column({ gap = 4 }, agyRows)
 
 	-- Presets row
+	local hasStoppable = activeCount > 0
+	if not hasStoppable then
+		for _, key in ipairs({ "basalt", "open_webui", "ollama", "t3code", "agy_acp", "agy_remote" }) do
+			local s = svc[key]
+			if s == "active" or s == "activating" or s == "reloading" then
+				hasStoppable = true
+				break
+			end
+		end
+	end
 	rows[#rows + 1] = ui.row({ gap = 6 }, {
 		ui.button({
 			text = "Chat",
@@ -220,7 +232,7 @@ local function render()
 			text = "Stop All",
 			glyph = "player-stop",
 			variant = "ghost",
-			enabled = activeCount > 0 and not isBusy,
+			enabled = hasStoppable and not isBusy,
 			onClick = "onPresetStopAll",
 		}),
 	})

@@ -1,0 +1,28 @@
+id = "local/ai-control"
+name = "AI Mission Control"
+version = "0.1.0"
+plugin_api = 43
+author = "local"
+license = "MIT"
+dependencies = []
+tags = ["ai", "system"]
+icon = "sparkles"
+description = "Monitor GPU VRAM/D3cold state, Antigravity quota & context, and control local/remote AI services."
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "widget"
+entry = "widget.luau"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 380
+height = 540
+placement = "attached"
+position = "auto"
+keyboard_focus = "on_demand"
+dismiss_on_outside_click = true

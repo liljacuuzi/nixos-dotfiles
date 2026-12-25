@@ -192,7 +192,7 @@
             shadow = false;
             start = [ "group:g2" "active_window" ];
             center = [ "group:g3" ];
-            end = [ "uxplay" "network" "battery" "volume" "group:g1" "clock" "group:g4" ];
+            end = [ "ai_control" "uxplay" "network" "battery" "volume" "group:g1" "clock" "group:g4" ];
             capsule_group = [
               {
                 id = "g2";
@@ -305,8 +305,14 @@
             "barrulus/umbriel-shaders"
             "theblackdon/theme-switcher"
             "ashmitw/wallpaper-station"
+            "local/ai-control"
             "local/uxplay"
           ];
+        };
+
+        widget.ai_control = {
+          type = "local/ai-control:widget";
+          capsule = true;
         };
 
         widget.uxplay = {

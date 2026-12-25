@@ -25,6 +25,7 @@
       sopsFile = ../../secrets/common.yaml;
       owner = "root";
       mode = "0400";
+      restartUnits = [ "NetworkManager-ensure-profiles.service" ];
     };
 
     networking.networkmanager = {

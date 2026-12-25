@@ -124,28 +124,36 @@
               touch "$out"
             '';
 
-        # Guard against accidentally committing plaintext YAML under secrets/.
+        # Guard against accidentally committing plaintext files under secrets/.
         sops-encrypted-check =
           pkgs.runCommand "check-sops-encrypted"
             {
-              nativeBuildInputs = [ pkgs.gnugrep ];
+              nativeBuildInputs = [ pkgs.findutils pkgs.gnugrep ];
             }
             ''
               count=0
-              for f in ${../../secrets}/*.yaml; do
-                [ -f "$f" ] || continue
+              while IFS= read -r -d "" f; do
                 count=$((count + 1))
-                if ! grep -q '^sops:' "$f" || ! grep -q 'age:' "$f"; then
-                  echo "ERROR: $f is missing SOPS/age encryption metadata!" >&2
+                case "$f" in
+                  *.yaml|*.yml) ;;
+                  *)
+                    echo "ERROR: unexpected non-YAML file under secrets/: $f" >&2
+                    exit 1
+                    ;;
+                esac
+                if ! grep -q '^sops:' "$f" \
+                  || ! grep -qE 'recipient:[[:space:]]*age1' "$f" \
+                  || ! grep -q -- '-----BEGIN AGE ENCRYPTED FILE-----' "$f"; then
+                  echo "ERROR: $f is missing SOPS/age encryption envelope metadata!" >&2
                   exit 1
                 fi
-                if grep -qE 'BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY' "$f"; then
-                  echo "ERROR: $f contains a plaintext private key header!" >&2
+                if grep -qE 'BEGIN ([A-Z0-9 ]+ )?PRIVATE KEY|AGE-SECRET-KEY-1' "$f"; then
+                  echo "ERROR: $f contains a plaintext private or age secret key!" >&2
                   exit 1
                 fi
-              done
+              done < <(find ${../../secrets} -type f -print0)
               if [ "$count" -eq 0 ]; then
-                echo "ERROR: no secrets/*.yaml files found" >&2
+                echo "ERROR: no secret files found under secrets/" >&2
                 exit 1
               fi
               touch "$out"

@@ -16,7 +16,11 @@ SKIP_VERIFY=0
 
 BW_ACTIVE=0
 BW_CMD=()
+SOPS_CMD=()
+JQ_CMD=()
 TMP_KEY_FILE=""
+SYS_NEWLY_INSTALLED=0
+COMMITTED=0
 
 usage() {
   cat <<'EOF'
@@ -102,6 +106,9 @@ cleanup() {
   if [ -n "$TMP_KEY_FILE" ] && [ -e "$TMP_KEY_FILE" ]; then
     rm -f "$TMP_KEY_FILE"
   fi
+  if [ "$COMMITTED" -ne 1 ] && [ "$SYS_NEWLY_INSTALLED" -eq 1 ]; then
+    run_sys rm -f "$SYSTEM_KEY" >/dev/null 2>&1 || true
+  fi
   if [ "$BW_ACTIVE" -eq 1 ] && [ "${#BW_CMD[@]}" -gt 0 ]; then
     "${BW_CMD[@]}" lock >/dev/null 2>&1 || true
     "${BW_CMD[@]}" logout >/dev/null 2>&1 || true
@@ -150,10 +157,27 @@ resolve_bw_cmd() {
   fi
 }
 
+resolve_sops_cmd() {
+  if command -v sops >/dev/null 2>&1; then
+    SOPS_CMD=(sops)
+  else
+    SOPS_CMD=(nix --extra-experimental-features "nix-command flakes" run nixpkgs#sops --)
+  fi
+}
+
+resolve_jq_cmd() {
+  if command -v jq >/dev/null 2>&1; then
+    JQ_CMD=(jq)
+  else
+    JQ_CMD=(nix --extra-experimental-features "nix-command flakes" run nixpkgs#jq --)
+  fi
+}
+
 fetch_from_bw() {
+  resolve_jq_cmd
   local status_json status session item_json notes
   status_json="$("${BW_CMD[@]}" status 2>/dev/null || true)"
-  status="$(printf '%s' "$status_json" | jq -r '.status // "unauthenticated"' 2>/dev/null || echo "unauthenticated")"
+  status="$(printf '%s' "$status_json" | "${JQ_CMD[@]}" -r '.status // "unauthenticated"' 2>/dev/null || echo "unauthenticated")"
 
   if [ "$status" = "unauthenticated" ]; then
     session="$("${BW_CMD[@]}" login --raw)"
@@ -169,7 +193,7 @@ fetch_from_bw() {
 
   "${BW_CMD[@]}" sync >/dev/null
   item_json="$("${BW_CMD[@]}" get item "$BW_ITEM")"
-  notes="$(printf '%s' "$item_json" | jq -r '.notes // empty')"
+  notes="$(printf '%s' "$item_json" | "${JQ_CMD[@]}" -r '.notes // empty')"
   if [ -z "$notes" ]; then
     echo "secrets-init: Bitwarden item '$BW_ITEM' has no notes" >&2
     return 1
@@ -212,14 +236,30 @@ esac
 
 AGE_KEY="$(extract_age_key "$RAW_INPUT")"
 
-SYS_EXISTED=0
-USR_EXISTED=0
-[ -e "$SYSTEM_KEY" ] && SYS_EXISTED=1
-[ -e "$USER_KEY" ] && USR_EXISTED=1
-
 TMP_KEY_FILE="$(mktemp)"
 printf '%s\n' "$AGE_KEY" > "$TMP_KEY_FILE"
 chmod 0600 "$TMP_KEY_FILE"
+
+# Verify candidate key against secrets/common.yaml BEFORE touching target files
+if [ "$SKIP_VERIFY" -ne 1 ]; then
+  COMMON_SOPS="$DOTFILES/secrets/common.yaml"
+  if [ ! -f "$COMMON_SOPS" ]; then
+    echo "secrets-init: missing $COMMON_SOPS for verification" >&2
+    exit 1
+  fi
+  resolve_sops_cmd
+  sops_err=""
+  if ! sops_err="$(SOPS_AGE_KEY_FILE="$TMP_KEY_FILE" "${SOPS_CMD[@]}" -d "$COMMON_SOPS" 2>&1 >/dev/null)"; then
+    echo "secrets-init: key failed to decrypt $COMMON_SOPS" >&2
+    if [ -n "$sops_err" ]; then
+      printf '%s\n' "$sops_err" >&2
+    fi
+    exit 1
+  fi
+fi
+
+SYS_EXISTED=0
+[ -e "$SYSTEM_KEY" ] && SYS_EXISTED=1
 
 SYS_DIR="$(dirname "$SYSTEM_KEY")"
 USR_DIR="$(dirname "$USER_KEY")"
@@ -231,25 +271,11 @@ else
   run_sys install -d -m 0700 -o root -g root "$SYS_DIR"
   run_sys install -m 0600 -o root -g root "$TMP_KEY_FILE" "$SYSTEM_KEY"
 fi
+[ "$SYS_EXISTED" -eq 0 ] && SYS_NEWLY_INSTALLED=1
 
 install -d -m 0700 "$USR_DIR"
 install -m 0600 "$TMP_KEY_FILE" "$USER_KEY"
-
-if [ "$SKIP_VERIFY" -ne 1 ]; then
-  COMMON_SOPS="$DOTFILES/secrets/common.yaml"
-  if [ ! -f "$COMMON_SOPS" ]; then
-    echo "secrets-init: missing $COMMON_SOPS for verification" >&2
-    [ "$SYS_EXISTED" -eq 0 ] && run_sys rm -f "$SYSTEM_KEY" || true
-    [ "$USR_EXISTED" -eq 0 ] && rm -f "$USER_KEY" || true
-    exit 1
-  fi
-  if ! SOPS_AGE_KEY_FILE="$USER_KEY" sops -d "$COMMON_SOPS" >/dev/null 2>&1; then
-    echo "secrets-init: key failed to decrypt $COMMON_SOPS; rolling back newly created key files" >&2
-    [ "$SYS_EXISTED" -eq 0 ] && run_sys rm -f "$SYSTEM_KEY" || true
-    [ "$USR_EXISTED" -eq 0 ] && rm -f "$USER_KEY" || true
-    exit 1
-  fi
-fi
+COMMITTED=1
 
 if [ "$FIX_GIT_REMOTE" -eq 1 ] && [ -d "$DOTFILES/.git" ]; then
   if origin_url="$(git -C "$DOTFILES" remote get-url origin 2>/dev/null)"; then

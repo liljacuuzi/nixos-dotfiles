@@ -5,7 +5,15 @@
     # Enable Zsh system-wide (registers in /etc/shells and sets up /etc/zshrc & /etc/zprofile)
     programs.zsh.enable = true;
 
-    # Ensure ~/.ssh exists with strict permissions before sops-install-secrets runs
+    # Create ~/.ssh with strict user ownership BEFORE sops-install-secrets runs
+    # (setupSecrets runs in activationScripts ahead of systemd-tmpfiles).
+    system.activationScripts.ensureUserSshDir = {
+      deps = [ "users" "groups" ];
+      text = ''
+        install -d -m 0700 -o "${config.my.user.name}" -g users "/home/${config.my.user.name}/.ssh"
+      '';
+    };
+    system.activationScripts.setupSecrets.deps = [ "ensureUserSshDir" ];
     systemd.tmpfiles.rules = [
       "d /home/${config.my.user.name}/.ssh 0700 ${config.my.user.name} users -"
     ];

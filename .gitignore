@@ -3,3 +3,6 @@ docs/superpowers/
 config/st/*.o
 config/st/st
 result
+
+.worktrees/
+.superpowers/

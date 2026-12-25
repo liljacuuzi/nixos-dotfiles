@@ -97,6 +97,23 @@
         }
       ];
     });
+
+    ai-control = pkgs.writeShellApplication {
+      name = "ai-control";
+      runtimeInputs = [
+        pkgs.jq
+        pkgs.curl
+        pkgs.coreutils
+        pkgs.gnugrep
+        pkgs.gnused
+        pkgs.gawk
+        pkgs.systemd
+        pkgs.xdg-utils
+        pkgs.tailscale
+        inputs.antigravity-nix.packages.${pkgs.stdenv.hostPlatform.system}.google-antigravity-cli
+      ];
+      text = builtins.readFile ../../scripts/ai-control.sh;
+    };
   in
   {
     services.ollama = {
@@ -157,6 +174,7 @@
 
     environment.systemPackages = [
       basalt
+      ai-control
     ];
 
     # Don't start these at boot: CUDA init pins the dGPU's PCIe link in D0 even
@@ -178,16 +196,21 @@
       "t3code.service"
     ];
 
-    # Allow qwen-task restart-basalt to recover from Basalt engine stalls / fatal GPU
-    # errors without prompting for a sudo password.
+    # Allow qwen-task and ai-control (Noctalia AI Mission Control widget) to
+    # start/stop/restart the on-demand system AI services without a sudo password.
     security.sudo.extraRules = [
       {
         users = [ config.my.user.name ];
         commands = [
-          {
-            command = "/run/current-system/sw/bin/systemctl restart basalt.service";
-            options = [ "NOPASSWD" ];
-          }
+          { command = "/run/current-system/sw/bin/systemctl start basalt.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl stop basalt.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl restart basalt.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl start open-webui.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl stop open-webui.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl restart open-webui.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl start ollama.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl stop ollama.service"; options = [ "NOPASSWD" ]; }
+          { command = "/run/current-system/sw/bin/systemctl restart ollama.service"; options = [ "NOPASSWD" ]; }
         ];
       }
     ];

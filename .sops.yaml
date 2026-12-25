@@ -1,0 +1,12 @@
+keys:
+  - &personal_age age1mzh49w3aa8fedthe6uy2ql0mf9wpeg0r8zsnj6yy9n6qa35p840qg0t7en
+
+creation_rules:
+  - path_regex: ^secrets/common\.yaml$
+    key_groups:
+      - age:
+          - *personal_age
+  - path_regex: ^secrets/[^/]+\.yaml$
+    key_groups:
+      - age:
+          - *personal_age
